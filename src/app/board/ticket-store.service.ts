@@ -103,7 +103,7 @@ export class TicketStoreService {
 
   /** Frontend-only membership defaults so the new UI has working data before a backend API is added. */
   private hydrateMembershipDefaults(): void {
-    if (this.ticketMembers().length > 0 || this.projectMembers().length > 0) return;
+    if (this.ticketMembers().length > 0 && this.projectMembers().length > 0) return;
 
     const firstProject = this.projects()[0];
     const firstResource = this.resources()[0];

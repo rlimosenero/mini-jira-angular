@@ -1,16 +1,17 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { COLUMNS, Status, Ticket } from '../shared/models';
 import { TicketStoreService } from './ticket-store.service';
 import { AuthService } from '../core/auth.service';
 import { TicketCardComponent } from './ticket-card.component';
+import { NewTicketModalComponent } from './new-ticket-modal.component';
 import { IconComponent } from '../shared/icon.component';
 
 @Component({
   selector: 'app-board',
   standalone: true,
-  imports: [FormsModule, DragDropModule, TicketCardComponent, IconComponent],
+  imports: [FormsModule, DragDropModule, TicketCardComponent, NewTicketModalComponent, IconComponent],
   templateUrl: './board.component.html',
 })
 export class BoardComponent {
@@ -28,11 +29,22 @@ export class BoardComponent {
   columns = COLUMNS;
   columnIds = COLUMNS.map((c) => c.id);
 
-  quickAddCol = signal<Status | null>(null);
-  quickAddText = '';
+  showNewTicketModal = signal(false);
+
+  sprintsForProject = computed(() =>
+    this.store.sprints().filter((s) => s.projectId === this.activeProjectId())
+  );
 
   colTickets(status: Status): Ticket[] {
     return this.tickets().filter((t) => t.status === status);
+  }
+
+  childTotal(ticketId: string): number {
+    return this.store.tickets().filter((t) => t.parentTicketId === ticketId).length;
+  }
+
+  childDone(ticketId: string): number {
+    return this.store.tickets().filter((t) => t.parentTicketId === ticketId && t.status === 'done').length;
   }
 
   onDrop(event: CdkDragDrop<Ticket[]>, status: Status): void {
@@ -43,20 +55,4 @@ export class BoardComponent {
     }
   }
 
-  submitQuickAdd(status: Status): void {
-    if (this.activeProjectId() === 'all') return;
-
-    const projectId = this.activeProjectId();
-    if (!projectId) return;
-    const sprint = this.activeSprintId();
-    const sprintId = sprint === 'all' || sprint === 'none' ? null : sprint;
-    this.store.addTicket(projectId, status, this.quickAddText, sprintId, this.activeResourceId());
-    this.quickAddText = '';
-    this.quickAddCol.set(null);
-  }
-
-  cancelQuickAdd(): void {
-    this.quickAddText = '';
-    this.quickAddCol.set(null);
-  }
 }

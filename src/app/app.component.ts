@@ -10,11 +10,12 @@ import { LoginComponent } from './login/login.component';
 import { IconComponent } from './shared/icon.component';
 import { RegisterComponent } from './login/register.component';
 import { ExportPanelComponent } from './export/export-panel.component';
+import { ProjectSummaryComponent } from './project-summary/project-summary.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [FormsModule, BoardComponent, TicketDetailComponent, TeamPanelComponent, VelocityPanelComponent, LoginComponent, IconComponent, RegisterComponent, ExportPanelComponent],
+  imports: [FormsModule, BoardComponent, TicketDetailComponent, TeamPanelComponent, VelocityPanelComponent, LoginComponent, IconComponent, RegisterComponent, ExportPanelComponent, ProjectSummaryComponent],
   templateUrl: './app.component.html',
   styles: [`:host { display: block; }`],
 })
@@ -25,16 +26,23 @@ export class AppComponent {
   showRegister      = signal(false);
   activeProjectId   = signal<string>('all');
   activeSprintId    = signal<string>('all');
-  activeResourceId  = signal<string | null>(null); // used by admin/PM chip clicks
+  activeResourceId  = signal<string | null>(null);
   loginError        = signal<string | null>(null);
   loginLoading      = signal(false);
   query             = signal('');
   activeTicketId    = signal<string | null>(null);
-  showTeamPanel     = signal(false);
-  showVelocityPanel = signal(false);
-  showExportPanel   = signal(false);
+  showTeamPanel          = signal(false);
+  showVelocityPanel      = signal(false);
+  showExportPanel        = signal(false);
+  showProjectSummary     = signal(false);
   showProjectForm   = signal(false);
   newProjectName    = '';
+
+  // ─── Pending dropdown values (before Filter is clicked) ───────────────────
+  pendingProjectId  = signal<string>('all');
+  pendingStatus     = signal<string>('all');   // all | pending | in-progress | done
+  pendingResourceId = signal<string>('all');   // 'all' or resource id
+  pendingSprintId   = signal<string>('all');
 
   // ─── Developer resource resolution ────────────────────────────────────────
   /**
@@ -94,9 +102,16 @@ export class AppComponent {
     const sprintId   = this.activeSprintId();
     const resourceId = this.effectiveResourceId();
     const q          = this.query().trim().toLowerCase();
+    const status     = this.pendingStatus();
+
+    // Build set of project IDs that match the status filter (applied only after Filter button)
+    const statusProjectIds = status !== 'all'
+      ? new Set(this.store.projects().filter((p) => this.projectStatus(p.id) === status.toUpperCase()).map((p) => p.id))
+      : null;
 
     return this.store.tickets().filter((t) => {
       if (projectId !== 'all' && t.projectId !== projectId) return false;
+      if (statusProjectIds && !statusProjectIds.has(t.projectId)) return false;
       if (sprintId === 'none' && t.sprintId)                 return false;
       if (sprintId !== 'all' && sprintId !== 'none' && t.sprintId !== sprintId) return false;
 
@@ -125,17 +140,34 @@ export class AppComponent {
 
   projectSprints = computed(() => this.store.visibleSprints(this.activeProjectId()));
 
+  /** All sprints annotated with their project key for the dropdown. */
+  sprintsForDropdown = computed(() => {
+    const sprints  = this.store.visibleSprints('all');
+    const projects = this.store.projects();
+    const keyMap   = new Map(projects.map((p) => [p.id, p.key]));
+    return sprints.map((s) => ({
+      ...s,
+      label: `${keyMap.get(s.projectId) ?? '?'} · ${s.name}`,
+    }));
+  });
+
+  /** Computed project status based on its tickets. */
+  projectStatus(projectId: string): 'PENDING' | 'IN-PROGRESS' | 'DONE' | 'EMPTY' {
+    const tickets = this.store.tickets().filter((t) => t.projectId === projectId);
+    if (tickets.length === 0) return 'EMPTY';
+    const allDone  = tickets.every((t) => t.status === 'done');
+    const allBacklog = tickets.every((t) => t.status === 'backlog');
+    if (allDone)    return 'DONE';
+    if (allBacklog) return 'PENDING';
+    return 'IN-PROGRESS';
+  }
+
   // ─── Actions ───────────────────────────────────────────────────────────────
   selectProject(id: string): void {
     this.activeProjectId.set(id);
     this.activeSprintId.set('all');
   }
 
-  /**
-   * Admin/PM: selecting a resource chip re-narrows the project tab.
-   * If only one project is visible for that resource, auto-select it.
-   * If null (all team), reset to 'all'.
-   */
   selectResource(id: string | null): void {
     this.activeResourceId.set(id);
     this.activeSprintId.set('all');
@@ -146,6 +178,34 @@ export class AppComponent {
     const visible = this.visibleProjects();
     this.activeProjectId.set(visible.length === 1 ? visible[0].id : 'all');
   }
+
+  /** Apply the pending dropdown values to the active filter signals. */
+  applyFilter(): void {
+    const resourceId = this.pendingResourceId() === 'all' ? null : this.pendingResourceId();
+    this.activeResourceId.set(resourceId);
+    this.activeSprintId.set(this.pendingSprintId());
+
+    // Project: narrow by pending project + status filter
+    const pid = this.pendingProjectId();
+    const status = this.pendingStatus();
+
+    if (pid !== 'all') {
+      this.activeProjectId.set(pid);
+    } else if (status !== 'all') {
+      // Status filter: pick first matching project or stay on 'all'
+      this.activeProjectId.set('all');
+    } else {
+      this.activeProjectId.set('all');
+    }
+  }
+
+  /** Projects visible in the dropdown — filtered by pending status selection. */
+  statusFilteredProjects = computed(() => {
+    const all    = this.store.projects();
+    const status = this.pendingStatus();
+    if (status === 'all') return all;
+    return all.filter((p) => this.projectStatus(p.id) === status.toUpperCase());
+  });
 
   addProject(): void {
     const p = this.store.addProject(this.newProjectName);

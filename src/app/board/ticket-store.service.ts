@@ -79,14 +79,13 @@ export class TicketStoreService {
         const inFlight = prev.filter((t) => t.id.startsWith(TEMP_PREFIX));
         return inFlight.length ? [...tickets, ...inFlight] : tickets;
       });
-      // Load ticket members and project members in parallel.
-      // Use individual catch per call so a single failure doesn't kill the whole load.
-      const [ticketMemberResults, projectMemberResults] = await Promise.all([
-        Promise.all(tickets.map((t) => this.api.getTicketMembers(t.id).catch(() => [] as TicketMember[]))),
-        Promise.all(projects.map((p) => this.api.getProjectMembers(p.id).catch(() => [] as ProjectMember[]))),
+      // Bulk load all members in two requests instead of one per ticket/project.
+      const [allTicketMembers, allProjectMembers] = await Promise.all([
+        this.api.getAllTicketMembers().catch(() => [] as TicketMember[]),
+        this.api.getAllProjectMembers().catch(() => [] as ProjectMember[]),
       ]);
-      this.ticketMembers.set(ticketMemberResults.flat());
-      this.projectMembers.set(projectMemberResults.flat());
+      this.ticketMembers.set(allTicketMembers);
+      this.projectMembers.set(allProjectMembers);
       this.apiError.set(null);
     } catch {
       this.apiError.set('Could not reach the API. Working from last known state.');
@@ -283,6 +282,10 @@ export class TicketStoreService {
     title: string,
     sprintId: string | null = null,
     resourceId: string | null = null,
+    description: string = '',
+    definitionOfDone: string = '',
+    priority: Ticket['priority'] = 'medium',
+    storyPoints: number | null = null,
   ): void {
     const trimmed = title.trim();
     if (!trimmed) return;
@@ -295,11 +298,12 @@ export class TicketStoreService {
       parentTicketId: null,
       num: this.nextNum(projectId),
       title: trimmed,
-      description: '',
+      description,
+      definitionOfDone,
       status,
-      priority: 'medium',
+      priority,
       resourceId,
-      storyPoints: null,
+      storyPoints,
       completedAt: status === 'done' ? todayIso() : null,
       createdAt: null,
     };

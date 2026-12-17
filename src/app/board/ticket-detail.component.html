@@ -56,19 +56,48 @@
         }
       </div>
 
+      <!-- Definition of Done -->
+      <label class="mj-mono text-[11px] font-semibold tracking-wide flex items-center gap-1" style="color: var(--mj-ink-soft)">
+        DEFINITION OF DONE
+        @if (!ticket()!.definitionOfDone?.trim()) {
+          <span class="text-[10px] px-1.5 py-0.5 rounded" style="background: var(--mj-red); color: #fff">Required</span>
+        }
+      </label>
+      <textarea
+        [ngModel]="draftDod()"
+        (ngModelChange)="auth.canEditTicket() && draftDod.set($event)"
+        (blur)="auth.canEditTicket() && saveDod()"
+        placeholder="What needs to be true for this ticket to be considered done…"
+        rows="3"
+        [readOnly]="!auth.canEditTicket()"
+        class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none resize-none border"
+        style="background: var(--mj-bg); border-color: var(--mj-line)"
+      ></textarea>
+      <div class="h-8 mb-4 flex items-start">
+        @if (dodDirty() && auth.canEditTicket()) {
+          <button
+            (click)="saveDod()"
+            class="mj-mono text-[10px] font-semibold mt-1 px-2 py-1 rounded border"
+            style="color: var(--mj-blue); border-color: var(--mj-blue)"
+          >
+            Save DoD
+          </button>
+        }
+      </div>
+
       <!-- Status + Priority -->
       <div class="grid grid-cols-2 gap-3 mb-4">
         <div>
           <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">STATUS</label>
           <select
             [ngModel]="ticket()!.status"
-            (ngModelChange)="auth.canEditTicket() && store.updateTicket(ticket()!.id, { status: $event })"
+            (ngModelChange)="auth.canEditTicket() && changeStatus($event)"
             [disabled]="!auth.canEditTicket()"
             class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none border"
             style="background: var(--mj-bg); border-color: var(--mj-line)"
           >
             @for (c of columns; track c.id) {
-              <option [value]="c.id">{{ c.label }}</option>
+              <option [value]="c.id" [disabled]="c.id === 'done' && !ticket()!.definitionOfDone?.trim()">{{ c.label }}{{ c.id === 'done' && !ticket()!.definitionOfDone?.trim() ? ' (DoD required)' : '' }}</option>
             }
           </select>
         </div>
@@ -331,6 +360,45 @@
         }
       </div>
       <!-- ──────────────────────────────────────────────────────────────── -->
+
+      <!-- ─── Audit Trail ───────────────────────────────────────────────── -->
+      <div class="mt-6 pt-5 border-t" style="border-color: var(--mj-line)">
+        <p class="mj-mono text-[11px] font-semibold tracking-wide mb-3" style="color: var(--mj-ink-soft)">HISTORY</p>
+
+        @if (historyLoading()) {
+          <div class="space-y-2">
+            @for (_ of [1,2]; track $index) {
+              <div class="h-3 rounded animate-pulse" style="background: var(--mj-line); width: 60%"></div>
+            }
+          </div>
+        } @else if (history().length === 0) {
+          <p class="mj-sans text-xs" style="color: var(--mj-ink-soft)">No history yet.</p>
+        } @else {
+          <ol class="space-y-2">
+            @for (h of history(); track h.id) {
+              <li class="flex gap-3 items-start">
+                <div class="mt-1.5 w-2 h-2 rounded-full flex-shrink-0" style="background: var(--mj-blue)"></div>
+                <div class="min-w-0">
+                  @if (h.field === 'created') {
+                    <p class="mj-sans text-xs" style="color: var(--mj-ink)">
+                      Ticket created with status <strong>{{ h.newValue }}</strong>
+                    </p>
+                  } @else {
+                    <p class="mj-sans text-xs" style="color: var(--mj-ink)">
+                      <strong>{{ h.field }}</strong> changed from
+                      <span style="color: var(--mj-ink-soft)">{{ h.oldValue ?? '—' }}</span>
+                      → <strong>{{ h.newValue }}</strong>
+                    </p>
+                  }
+                  <p class="mj-mono text-[10px] mt-0.5" style="color: var(--mj-ink-soft)">
+                    {{ h.changedBy }} · {{ formatDate(h.changedAt) }}
+                  </p>
+                </div>
+              </li>
+            }
+          </ol>
+        }
+      </div>
 
     </div>
   </div>

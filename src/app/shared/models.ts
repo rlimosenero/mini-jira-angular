@@ -1,3 +1,13 @@
+export interface TicketHistory {
+  id: string;
+  ticketId: string;
+  field: string;
+  oldValue: string | null;
+  newValue: string | null;
+  changedBy: string;
+  changedAt: string;
+}
+
 export type Status   = 'backlog' | 'progress' | 'review' | 'done';
 export type Priority = 'low' | 'medium' | 'high' | 'urgent';
 
@@ -53,7 +63,9 @@ export interface Ticket {
   resourceId: string | null;
   storyPoints: number | null;
   completedAt: string | null; // ISO date; set automatically when status → 'done'
-  createdAt?: string | null;  // ISO datetime; populated server-side (optional until all records are migrated)
+  createdAt?: string | null;  // ISO datetime; populated server-side
+  updatedAt?: string | null;  // ISO datetime; set on every save
+  definitionOfDone?: string | null; // mandatory before moving to done
 }
 
 export interface TicketComment {

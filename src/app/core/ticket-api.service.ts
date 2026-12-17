@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Project, ProjectMember, Resource, Sprint, Ticket, TicketComment, TicketMember, User } from '../shared/models';
+import { Project, ProjectMember, Resource, Sprint, Ticket, TicketComment, TicketHistory, TicketMember, User } from '../shared/models';
 import { AuthResponse } from '../shared/models';
 import { AppConfigService } from './app-config.service';
 
@@ -142,6 +142,10 @@ export class TicketApiService {
   }
 
   // ─── Project Members ─────────────────────────────────────────────────────────
+  getAllProjectMembers(): Promise<ProjectMember[]> {
+    return this.request<ProjectMember[]>(`/projects/members/all`);
+  }
+
   getProjectMembers(projectId: string): Promise<ProjectMember[]> {
     return this.request<ProjectMember[]>(`/projects/${projectId}/members`);
   }
@@ -159,6 +163,10 @@ export class TicketApiService {
   }
 
   // ─── Ticket Members ──────────────────────────────────────────────────────────
+  getAllTicketMembers(): Promise<TicketMember[]> {
+    return this.request<TicketMember[]>(`/tickets/members`);
+  }
+
   getTicketMembers(ticketId: string): Promise<TicketMember[]> {
     return this.request<TicketMember[]>(`/tickets/${ticketId}/members`);
   }
@@ -173,6 +181,11 @@ export class TicketApiService {
     return this.request<void>(`/tickets/${ticketId}/members/${resourceId}`, {
       method: 'DELETE',
     });
+  }
+
+  // ─── Ticket History ──────────────────────────────────────────────────────────
+  getTicketHistory(ticketId: string): Promise<TicketHistory[]> {
+    return this.request<TicketHistory[]>(`/tickets/${ticketId}/history`);
   }
 
   // ─── Ticket Comments ────────────────────────────────────────────────────────

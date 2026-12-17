@@ -24,6 +24,8 @@
               [resource]="store.resourceById(t.resourceId)"
               [sprint]="store.sprintById(t.sprintId)"
               [projectLabel]="showProjectLabel() ? store.projectById(t.projectId)?.name : undefined"
+              [childTotal]="childTotal(t.id)"
+              [childDone]="childDone(t.id)"
               (open)="openTicket.emit($event)"
             />
           }
@@ -31,30 +33,11 @@
           @if (col.id === 'backlog' && auth.canCreateTicket()) {
             @if (activeProjectId() === 'all') {
               <p class="mj-sans text-xs px-2 py-2" style="color: var(--mj-ink-soft)">
-                To add a ticket, select a project or create a new project.
+                Select a project to add tickets.
               </p>
-            } @else if (quickAddCol() === col.id) {
-              <div class="rounded-lg p-2 bg-white border" style="border-color: var(--mj-line)">
-                <input
-                  autofocus
-                  [(ngModel)]="quickAddText"
-                  (keydown.enter)="submitQuickAdd(col.id)"
-                  (keydown.escape)="cancelQuickAdd()"
-                  placeholder="Ticket title, then Enter"
-                  class="mj-sans w-full text-sm outline-none mb-2"
-                />
-                <div class="flex gap-2">
-                  <button (click)="submitQuickAdd(col.id)" class="mj-sans text-xs px-2 py-1 rounded text-white" style="background: var(--mj-ink)">
-                    Add ticket
-                  </button>
-                  <button (click)="cancelQuickAdd()" class="mj-sans text-xs px-2 py-1 rounded" style="color: var(--mj-ink-soft)">
-                    Cancel
-                  </button>
-                </div>
-              </div>
             } @else {
               <button
-                (click)="quickAddCol.set(col.id)"
+                (click)="showNewTicketModal.set(true)"
                 class="mj-sans text-xs flex items-center gap-1 px-2 py-2 rounded-lg hover:bg-white/60"
                 style="color: var(--mj-ink-soft)"
               >
@@ -68,3 +51,12 @@
     }
   </div>
 </main>
+
+@if (showNewTicketModal()) {
+  <app-new-ticket-modal
+    [projectId]="activeProjectId()"
+    [sprints]="sprintsForProject()"
+    (cancel)="showNewTicketModal.set(false)"
+    (created)="showNewTicketModal.set(false)"
+  />
+}

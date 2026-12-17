@@ -1,8 +1,9 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { COLUMNS, PRIORITY_META, POINT_OPTIONS, TicketComment } from '../shared/models';
+import { COLUMNS, PRIORITY_META, POINT_OPTIONS, TicketComment, TicketHistory } from '../shared/models';
 import { TicketStoreService } from './ticket-store.service';
 import { AuthService } from '../core/auth.service';
+import { TicketApiService } from '../core/ticket-api.service';
 import { IconComponent } from '../shared/icon.component';
 
 @Component({
@@ -14,6 +15,7 @@ import { IconComponent } from '../shared/icon.component';
 export class TicketDetailComponent {
   store = inject(TicketStoreService);
   auth  = inject(AuthService);
+  api   = inject(TicketApiService);
 
   ticketId = input<string | null>(null);
   close    = output<void>();
@@ -24,10 +26,14 @@ export class TicketDetailComponent {
   pointOptions = POINT_OPTIONS;
 
   draftTicketId = signal<string | null>(null);
-  draftTitle = signal('');
-  draftDescription = signal('');
-  newComment = signal('');
+  draftTitle          = signal('');
+  draftDescription    = signal('');
+  draftDod            = signal('');
+  dodDirty            = computed(() => (this.ticket()?.definitionOfDone ?? '') !== this.draftDod());
+  newComment          = signal('');
   commentsLoading = signal(false);
+  historyLoading  = signal(false);
+  history         = signal<TicketHistory[]>([]);
   linkedMembersOpen = signal(false);
 
   ticket = computed(() => {
@@ -105,18 +111,31 @@ export class TicketDetailComponent {
         this.draftTicketId.set(t.id);
         this.draftTitle.set(t.title);
         this.draftDescription.set(t.description);
+        this.draftDod.set(t.definitionOfDone ?? '');
         this.newComment.set('');
       }
     });
 
-    // Whenever the panel opens for a different ticket, fetch its comments.
+    // Whenever the panel opens for a different ticket, fetch its comments and history.
     effect(() => {
       const id = this.ticketId();
       if (!id) return;
 
       this.commentsLoading.set(true);
       void this.store.loadComments(id).finally(() => this.commentsLoading.set(false));
+
+      void this.refreshHistory(id);
     });
+  }
+
+  refreshHistory(id?: string): Promise<void> {
+    const ticketId = id ?? this.ticketId();
+    if (!ticketId) return Promise.resolve();
+    this.historyLoading.set(true);
+    return this.api.getTicketHistory(ticketId)
+      .then((h) => this.history.set(h))
+      .catch(() => this.history.set([]))
+      .finally(() => this.historyLoading.set(false));
   }
 
   saveTitle(): void {
@@ -136,9 +155,26 @@ export class TicketDetailComponent {
   saveDescription(): void {
     const t = this.ticket();
     if (!t) return;
-
     const description = this.draftDescription();
     if (description !== t.description) this.store.updateTicket(t.id, { description });
+  }
+
+  changeStatus(status: string): void {
+    const t = this.ticket();
+    if (!t) return;
+    // updateTicket returns void but the API call is async — wait 500ms for the
+    // backend to persist before refreshing history (avoids race condition).
+    this.store.updateTicket(t.id, { status: status as any });
+    setTimeout(() => void this.refreshHistory(), 600);
+  }
+
+  saveDod(): void {
+    const t = this.ticket();
+    if (!t) return;
+    const definitionOfDone = this.draftDod();
+    if (definitionOfDone !== (t.definitionOfDone ?? '')) {
+      this.store.updateTicket(t.id, { definitionOfDone });
+    }
   }
 
   updateStoryPoints(value: string | number | null): void {

@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { COLUMNS, Status, Ticket } from '../shared/models';
 import { TicketStoreService } from './ticket-store.service';
+import { AuthService } from '../core/auth.service';
 import { TicketCardComponent } from './ticket-card.component';
 import { IconComponent } from '../shared/icon.component';
 
@@ -14,6 +15,7 @@ import { IconComponent } from '../shared/icon.component';
 })
 export class BoardComponent {
   store = inject(TicketStoreService);
+  auth  = inject(AuthService);
 
   tickets = input.required<Ticket[]>();
   showProjectLabel = input<boolean>(false);
@@ -34,6 +36,7 @@ export class BoardComponent {
   }
 
   onDrop(event: CdkDragDrop<Ticket[]>, status: Status): void {
+    if (!this.auth.canCreateTicket()) return;
     const ticket = event.item.data as Ticket;
     if (ticket.status !== status) {
       this.store.moveTicket(ticket.id, status);

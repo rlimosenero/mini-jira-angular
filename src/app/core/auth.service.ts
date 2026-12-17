@@ -127,6 +127,10 @@ export class AuthService {
     return this.role() === 'VIEWER';
   }
 
+  canExport(): boolean {
+    return ['ADMIN', 'PROJECT_MANAGER'].includes(this.role() ?? '');
+  }
+
   canCreateTicket(): boolean {
     return [
       'ADMIN',

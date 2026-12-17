@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Project, Resource, Sprint, Ticket, TicketComment, User } from '../shared/models';
+import { Project, ProjectMember, Resource, Sprint, Ticket, TicketComment, TicketMember, User } from '../shared/models';
 import { AuthResponse } from '../shared/models';
 import { AppConfigService } from './app-config.service';
 
@@ -139,6 +139,40 @@ export class TicketApiService {
 
   deleteTicket(id: string): Promise<void> {
     return this.request<void>(`/tickets/${id}`, { method: 'DELETE' });
+  }
+
+  // ─── Project Members ─────────────────────────────────────────────────────────
+  getProjectMembers(projectId: string): Promise<ProjectMember[]> {
+    return this.request<ProjectMember[]>(`/projects/${projectId}/members`);
+  }
+
+  addProjectMember(projectId: string, resourceId: string): Promise<ProjectMember> {
+    return this.request<ProjectMember>(`/projects/${projectId}/members/${resourceId}`, {
+      method: 'POST',
+    });
+  }
+
+  deleteProjectMember(projectId: string, resourceId: string): Promise<void> {
+    return this.request<void>(`/projects/${projectId}/members/${resourceId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // ─── Ticket Members ──────────────────────────────────────────────────────────
+  getTicketMembers(ticketId: string): Promise<TicketMember[]> {
+    return this.request<TicketMember[]>(`/tickets/${ticketId}/members`);
+  }
+
+  addTicketMember(ticketId: string, resourceId: string): Promise<TicketMember> {
+    return this.request<TicketMember>(`/tickets/${ticketId}/members/${resourceId}`, {
+      method: 'POST',
+    });
+  }
+
+  deleteTicketMember(ticketId: string, resourceId: string): Promise<void> {
+    return this.request<void>(`/tickets/${ticketId}/members/${resourceId}`, {
+      method: 'DELETE',
+    });
   }
 
   // ─── Ticket Comments ────────────────────────────────────────────────────────

@@ -28,7 +28,7 @@
             />
           }
 
-          @if (col.id === 'backlog') {
+          @if (col.id === 'backlog' && auth.canCreateTicket()) {
             @if (activeProjectId() === 'all') {
               <p class="mj-sans text-xs px-2 py-2" style="color: var(--mj-ink-soft)">
                 To add a ticket, select a project or create a new project.

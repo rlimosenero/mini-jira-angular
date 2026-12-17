@@ -15,12 +15,13 @@
       <div class="mb-4">
         <input
           [ngModel]="draftTitle()"
-          (ngModelChange)="draftTitle.set($event)"
-          (blur)="saveTitle()"
-          (keydown.enter)="saveTitle()"
+          (ngModelChange)="auth.canEditTicket() && draftTitle.set($event)"
+          (blur)="auth.canEditTicket() && saveTitle()"
+          (keydown.enter)="auth.canEditTicket() && saveTitle()"
+          [readOnly]="!auth.canEditTicket()"
           class="mj-sans w-full text-base font-semibold outline-none"
         />
-        @if (titleDirty()) {
+        @if (titleDirty() && auth.canEditTicket()) {
           <button
             (click)="saveTitle()"
             class="mj-mono text-[10px] font-semibold mt-1 px-2 py-1 rounded border"
@@ -35,15 +36,16 @@
       <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">DESCRIPTION</label>
       <textarea
         [ngModel]="draftDescription()"
-        (ngModelChange)="draftDescription.set($event)"
-        (blur)="saveDescription()"
+        (ngModelChange)="auth.canEditTicket() && draftDescription.set($event)"
+        (blur)="auth.canEditTicket() && saveDescription()"
         placeholder="Add a description…"
         rows="4"
+        [readOnly]="!auth.canEditTicket()"
         class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none resize-none border"
         style="background: var(--mj-bg); border-color: var(--mj-line)"
       ></textarea>
       <div class="h-8 mb-4 flex items-start">
-        @if (descriptionDirty()) {
+        @if (descriptionDirty() && auth.canEditTicket()) {
           <button
             (click)="saveDescription()"
             class="mj-mono text-[10px] font-semibold mt-1 px-2 py-1 rounded border"
@@ -60,7 +62,8 @@
           <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">STATUS</label>
           <select
             [ngModel]="ticket()!.status"
-            (ngModelChange)="store.updateTicket(ticket()!.id, { status: $event })"
+            (ngModelChange)="auth.canEditTicket() && store.updateTicket(ticket()!.id, { status: $event })"
+            [disabled]="!auth.canEditTicket()"
             class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none border"
             style="background: var(--mj-bg); border-color: var(--mj-line)"
           >
@@ -73,7 +76,8 @@
           <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">PRIORITY</label>
           <select
             [ngModel]="ticket()!.priority"
-            (ngModelChange)="store.updateTicket(ticket()!.id, { priority: $event })"
+            (ngModelChange)="auth.canEditTicket() && store.updateTicket(ticket()!.id, { priority: $event })"
+            [disabled]="!auth.canEditTicket()"
             class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none border"
             style="background: var(--mj-bg); border-color: var(--mj-line)"
           >
@@ -90,7 +94,8 @@
           <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">STORY POINTS</label>
           <select
             [ngModel]="ticket()!.storyPoints ?? ''"
-            (ngModelChange)="updateStoryPoints($event)"
+            (ngModelChange)="auth.canEditTicket() && updateStoryPoints($event)"
+            [disabled]="!auth.canEditTicket()"
             class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none border"
             style="background: var(--mj-bg); border-color: var(--mj-line)"
           >
@@ -104,7 +109,8 @@
           <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">SPRINT</label>
           <select
             [ngModel]="ticket()!.sprintId ?? ''"
-            (ngModelChange)="store.updateTicket(ticket()!.id, { sprintId: $event || null })"
+            (ngModelChange)="auth.canEditTicket() && store.updateTicket(ticket()!.id, { sprintId: $event || null })"
+            [disabled]="!auth.canEditTicket()"
             class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none border"
             style="background: var(--mj-bg); border-color: var(--mj-line)"
           >
@@ -127,7 +133,8 @@
           <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">PROJECT</label>
           <select
             [ngModel]="ticket()!.projectId"
-            (ngModelChange)="store.reassignProject(ticket()!.id, $event)"
+            (ngModelChange)="auth.canEditTicket() && store.reassignProject(ticket()!.id, $event)"
+            [disabled]="!auth.canEditTicket()"
             class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none border"
             style="background: var(--mj-bg); border-color: var(--mj-line)"
           >
@@ -140,7 +147,8 @@
           <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">ASSIGNEE</label>
           <select
             [ngModel]="ticket()!.resourceId ?? ''"
-            (ngModelChange)="store.updateTicket(ticket()!.id, { resourceId: $event || null })"
+            (ngModelChange)="auth.canEditTicket() && store.updateTicket(ticket()!.id, { resourceId: $event || null })"
+            [disabled]="!auth.canEditTicket()"
             class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none border"
             style="background: var(--mj-bg); border-color: var(--mj-line)"
           >
@@ -156,7 +164,8 @@
       <div class="mb-6">
         <button
           type="button"
-          (click)="linkedMembersOpen.set(!linkedMembersOpen())"
+          [disabled]="!auth.canEditTicket()"
+          (click)="auth.canEditTicket() && linkedMembersOpen.set(!linkedMembersOpen())"
           class="w-full flex items-center justify-between mb-2 text-left"
         >
           <span class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">
@@ -206,7 +215,8 @@
           <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">PARENT TICKET</label>
           <select
             [ngModel]="ticket()!.parentTicketId ?? ''"
-            (ngModelChange)="store.updateTicket(ticket()!.id, { parentTicketId: $event || null })"
+            (ngModelChange)="auth.canEditTicket() && store.updateTicket(ticket()!.id, { parentTicketId: $event || null })"
+            [disabled]="!auth.canEditTicket()"
             class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none border"
             style="background: var(--mj-bg); border-color: var(--mj-line)"
           >
@@ -243,39 +253,43 @@
       </div>
 
       <!-- Delete -->
-      <button
-        (click)="deleteAndClose()"
-        class="mj-sans flex items-center gap-2 text-sm px-3 py-2 rounded-md border"
-        style="color: var(--mj-red); border-color: var(--mj-red)"
-      >
-        <app-icon name="trash" [size]="14" />
-        Delete ticket
-      </button>
+      @if (auth.canDeleteTicket()) {
+        <button
+          (click)="deleteAndClose()"
+          class="mj-sans flex items-center gap-2 text-sm px-3 py-2 rounded-md border"
+          style="color: var(--mj-red); border-color: var(--mj-red)"
+        >
+          <app-icon name="trash" [size]="14" />
+          Delete ticket
+        </button>
+      }
 
       <!-- ─── Update Comments ─────────────────────────────────────────────── -->
       <div class="mt-6 pt-5 border-t" style="border-color: var(--mj-line)">
         <p class="mj-mono text-[11px] font-semibold tracking-wide mb-3" style="color: var(--mj-ink-soft)">UPDATES</p>
 
-        <textarea
-          [ngModel]="newComment()"
-          (ngModelChange)="newComment.set($event)"
-          (keydown.control.enter)="submitComment()"
-          placeholder="Write an update…"
-          rows="3"
-          class="mj-sans w-full text-sm p-2 rounded-md outline-none resize-none border"
-          style="background: var(--mj-bg); border-color: var(--mj-line)"
-        ></textarea>
-        <div class="flex justify-end mt-2 mb-4">
-          <button
-            (click)="submitComment()"
-            [disabled]="!newComment().trim()"
-            class="mj-sans flex items-center gap-2 text-sm px-3 py-2 rounded-md border disabled:opacity-40"
-            style="background: var(--mj-ink); color: #fff; border-color: var(--mj-ink)"
-          >
-            <app-icon name="plus" [size]="14" />
-            Add update
-          </button>
-        </div>
+        @if (auth.canEditTicket()) {
+          <textarea
+            [ngModel]="newComment()"
+            (ngModelChange)="newComment.set($event)"
+            (keydown.control.enter)="submitComment()"
+            placeholder="Write an update…"
+            rows="3"
+            class="mj-sans w-full text-sm p-2 rounded-md outline-none resize-none border"
+            style="background: var(--mj-bg); border-color: var(--mj-line)"
+          ></textarea>
+          <div class="flex justify-end mt-2 mb-4">
+            <button
+              (click)="submitComment()"
+              [disabled]="!newComment().trim()"
+              class="mj-sans flex items-center gap-2 text-sm px-3 py-2 rounded-md border disabled:opacity-40"
+              style="background: var(--mj-ink); color: #fff; border-color: var(--mj-ink)"
+            >
+              <app-icon name="plus" [size]="14" />
+              Add update
+            </button>
+          </div>
+        }
 
         @if (commentsLoading()) {
           <!-- Skeleton shimmer while loading -->

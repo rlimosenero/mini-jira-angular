@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, output, signal } from '@ang
 import { FormsModule } from '@angular/forms';
 import { COLUMNS, PRIORITY_META, POINT_OPTIONS, TicketComment } from '../shared/models';
 import { TicketStoreService } from './ticket-store.service';
+import { AuthService } from '../core/auth.service';
 import { IconComponent } from '../shared/icon.component';
 
 @Component({
@@ -12,6 +13,7 @@ import { IconComponent } from '../shared/icon.component';
 })
 export class TicketDetailComponent {
   store = inject(TicketStoreService);
+  auth  = inject(AuthService);
 
   ticketId = input<string | null>(null);
   close    = output<void>();

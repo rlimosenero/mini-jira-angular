@@ -72,11 +72,19 @@ export class AppComponent {
     const resourceId = this.effectiveResourceId();
     if (!resourceId) return all;
 
-    const involved = new Set(
-      this.store.tickets()
+    const linkedTicketIds = new Set(this.store.ticketIdsForResource(resourceId));
+    const involved = new Set([
+      // Projects where this resource is the assignee on a ticket
+      ...this.store.tickets()
         .filter((t) => t.resourceId === resourceId)
-        .map((t) => t.projectId)
-    );
+        .map((t) => t.projectId),
+      // Projects where this resource is linked as a ticket member
+      ...this.store.tickets()
+        .filter((t) => linkedTicketIds.has(t.id))
+        .map((t) => t.projectId),
+      // Projects where this resource is explicitly a project member
+      ...this.store.projectIdsForResource(resourceId),
+    ]);
     return all.filter((p) => involved.has(p.id));
   });
 
@@ -124,13 +132,19 @@ export class AppComponent {
   }
 
   /**
-   * Admin/PM: selecting a resource chip resets the project tab to 'all'
-   * so visibleProjects re-narrows correctly.
+   * Admin/PM: selecting a resource chip re-narrows the project tab.
+   * If only one project is visible for that resource, auto-select it.
+   * If null (all team), reset to 'all'.
    */
   selectResource(id: string | null): void {
     this.activeResourceId.set(id);
-    this.activeProjectId.set('all');
     this.activeSprintId.set('all');
+    if (!id) {
+      this.activeProjectId.set('all');
+      return;
+    }
+    const visible = this.visibleProjects();
+    this.activeProjectId.set(visible.length === 1 ? visible[0].id : 'all');
   }
 
   addProject(): void {

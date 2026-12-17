@@ -56,7 +56,7 @@
         </button>
       }
 
-      @if (auth.isAdmin()) {
+      @if (auth.canExport()) {
         <button
           (click)="showExportPanel.set(true)"
           class="mj-sans text-sm flex items-center gap-1.5 px-3 py-2 rounded-md border"

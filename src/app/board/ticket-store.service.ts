@@ -79,7 +79,14 @@ export class TicketStoreService {
         const inFlight = prev.filter((t) => t.id.startsWith(TEMP_PREFIX));
         return inFlight.length ? [...tickets, ...inFlight] : tickets;
       });
-      this.hydrateMembershipDefaults();
+      // Load ticket members and project members in parallel.
+      // Use individual catch per call so a single failure doesn't kill the whole load.
+      const [ticketMemberResults, projectMemberResults] = await Promise.all([
+        Promise.all(tickets.map((t) => this.api.getTicketMembers(t.id).catch(() => [] as TicketMember[]))),
+        Promise.all(projects.map((p) => this.api.getProjectMembers(p.id).catch(() => [] as ProjectMember[]))),
+      ]);
+      this.ticketMembers.set(ticketMemberResults.flat());
+      this.projectMembers.set(projectMemberResults.flat());
       this.apiError.set(null);
     } catch {
       this.apiError.set('Could not reach the API. Working from last known state.');
@@ -101,37 +108,6 @@ export class TicketStoreService {
     });
   }
 
-  /** Frontend-only membership defaults so the new UI has working data before a backend API is added. */
-  private hydrateMembershipDefaults(): void {
-    if (this.ticketMembers().length > 0 && this.projectMembers().length > 0) return;
-
-    const firstProject = this.projects()[0];
-    const firstResource = this.resources()[0];
-    const firstTicket = this.tickets()[0];
-
-    const nextTicketMembers: TicketMember[] = [];
-    const nextProjectMembers: ProjectMember[] = [];
-
-    if (firstResource && firstTicket) {
-      nextTicketMembers.push({
-        id: `tm-${firstTicket.id}-${firstResource.id}`,
-        ticketId: firstTicket.id,
-        resourceId: firstResource.id,
-        role: 'member',
-      });
-    }
-
-    if (firstProject && firstResource) {
-      nextProjectMembers.push({
-        id: `pm-${firstProject.id}-${firstResource.id}`,
-        projectId: firstProject.id,
-        resourceId: firstResource.id,
-      });
-    }
-
-    this.ticketMembers.set(nextTicketMembers);
-    this.projectMembers.set(nextProjectMembers);
-  }
 
   ticketMembersForTicket(ticketId: string): TicketMember[] {
     return this.ticketMembers().filter((member) => member.ticketId === ticketId);
@@ -142,10 +118,38 @@ export class TicketStoreService {
     return this.resources().filter((resource) => ids.has(resource.id));
   }
 
+  isResourceMemberOfProject(projectId: string, resourceId: string): boolean {
+    return this.projectMembers().some((m) => m.projectId === projectId && m.resourceId === resourceId);
+  }
+
   projectIdsForResource(resourceId: string): string[] {
     return this.projectMembers()
       .filter((member) => member.resourceId === resourceId)
       .map((member) => member.projectId);
+  }
+
+  toggleProjectMember(projectId: string, resourceId: string): void {
+    const current  = this.projectMembers();
+    const existing = current.find((m) => m.projectId === projectId && m.resourceId === resourceId);
+
+    if (existing) {
+      this.projectMembers.set(current.filter((m) => !(m.projectId === projectId && m.resourceId === resourceId)));
+      void this.api.deleteProjectMember(projectId, resourceId).catch(() => {
+        this.projectMembers.set(this.projectMembers().concat(existing));
+        this.apiError.set('Failed to unlink member from project.');
+      });
+    } else {
+      const optimistic: ProjectMember = { id: `pm-${projectId}-${resourceId}-${Date.now()}`, projectId, resourceId };
+      this.projectMembers.set([...current, optimistic]);
+      void this.api.addProjectMember(projectId, resourceId)
+        .then((saved) => {
+          this.projectMembers.update((prev) => prev.map((m) => (m.id === optimistic.id ? saved : m)));
+        })
+        .catch(() => {
+          this.projectMembers.set(this.projectMembers().filter((m) => m.id !== optimistic.id));
+          this.apiError.set('Failed to link member to project.');
+        });
+    }
   }
 
   ticketIdsForResource(resourceId: string): string[] {
@@ -156,22 +160,33 @@ export class TicketStoreService {
 
   toggleTicketMember(ticketId: string, resourceId: string): void {
     const current = this.ticketMembers();
-    const existing = current.find((member) => member.ticketId === ticketId && member.resourceId === resourceId);
+    const existing = current.find((m) => m.ticketId === ticketId && m.resourceId === resourceId);
 
     if (existing) {
-      this.ticketMembers.set(current.filter((member) => !(member.ticketId === ticketId && member.resourceId === resourceId)));
-      return;
+      // Optimistic remove
+      this.ticketMembers.set(current.filter((m) => !(m.ticketId === ticketId && m.resourceId === resourceId)));
+      void this.api.deleteTicketMember(ticketId, resourceId).catch(() => {
+        // Rollback on failure
+        this.ticketMembers.set(this.ticketMembers().concat(existing));
+        this.apiError.set('Failed to unlink member.');
+      });
+    } else {
+      // Optimistic add
+      const optimistic: TicketMember = { id: `tm-${ticketId}-${resourceId}-${Date.now()}`, ticketId, resourceId };
+      this.ticketMembers.set([...current, optimistic]);
+      void this.api.addTicketMember(ticketId, resourceId)
+        .then((saved) => {
+          // Swap optimistic with server record
+          this.ticketMembers.update((prev) =>
+            prev.map((m) => (m.id === optimistic.id ? saved : m))
+          );
+        })
+        .catch(() => {
+          // Rollback on failure
+          this.ticketMembers.set(this.ticketMembers().filter((m) => m.id !== optimistic.id));
+          this.apiError.set('Failed to link member.');
+        });
     }
-
-    this.ticketMembers.set([
-      ...current,
-      {
-        id: `tm-${ticketId}-${resourceId}-${Date.now()}`,
-        ticketId,
-        resourceId,
-        role: 'member',
-      },
-    ]);
   }
 
   // ─── Comments ───────────────────────────────────────────────────────────────

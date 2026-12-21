@@ -127,6 +127,10 @@ export class AuthService {
     return this.role() === 'VIEWER';
   }
 
+  canExport(): boolean {
+    return ['ADMIN', 'PROJECT_MANAGER'].includes(this.role() ?? '');
+  }
+
   canCreateTicket(): boolean {
     return [
       'ADMIN',
@@ -156,4 +160,8 @@ export class AuthService {
       'PROJECT_MANAGER'
     ].includes(this.role() ?? '');
   }
+
+  getToken(): string | null {
+  return this.currentUser()?.token ?? localStorage.getItem('jwt');
+}
 }

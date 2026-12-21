@@ -9,7 +9,11 @@ export type IconName =
   | 'ticket'
   | 'users'
   | 'folder'
-  | 'trending-up';
+  | 'trending-up'
+  | 'download'
+  | 'check'
+  | 'bar-chart'
+  | 'settings';
 
 @Component({
   selector: 'app-icon',

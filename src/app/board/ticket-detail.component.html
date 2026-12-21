@@ -15,12 +15,13 @@
       <div class="mb-4">
         <input
           [ngModel]="draftTitle()"
-          (ngModelChange)="draftTitle.set($event)"
-          (blur)="saveTitle()"
-          (keydown.enter)="saveTitle()"
+          (ngModelChange)="auth.canEditTicket() && draftTitle.set($event)"
+          (blur)="auth.canEditTicket() && saveTitle()"
+          (keydown.enter)="auth.canEditTicket() && saveTitle()"
+          [readOnly]="!auth.canEditTicket()"
           class="mj-sans w-full text-base font-semibold outline-none"
         />
-        @if (titleDirty()) {
+        @if (titleDirty() && auth.canEditTicket()) {
           <button
             (click)="saveTitle()"
             class="mj-mono text-[10px] font-semibold mt-1 px-2 py-1 rounded border"
@@ -35,15 +36,16 @@
       <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">DESCRIPTION</label>
       <textarea
         [ngModel]="draftDescription()"
-        (ngModelChange)="draftDescription.set($event)"
-        (blur)="saveDescription()"
+        (ngModelChange)="auth.canEditTicket() && draftDescription.set($event)"
+        (blur)="auth.canEditTicket() && saveDescription()"
         placeholder="Add a description…"
         rows="4"
+        [readOnly]="!auth.canEditTicket()"
         class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none resize-none border"
         style="background: var(--mj-bg); border-color: var(--mj-line)"
       ></textarea>
       <div class="h-8 mb-4 flex items-start">
-        @if (descriptionDirty()) {
+        @if (descriptionDirty() && auth.canEditTicket()) {
           <button
             (click)="saveDescription()"
             class="mj-mono text-[10px] font-semibold mt-1 px-2 py-1 rounded border"
@@ -54,18 +56,48 @@
         }
       </div>
 
+      <!-- Definition of Done -->
+      <label class="mj-mono text-[11px] font-semibold tracking-wide flex items-center gap-1" style="color: var(--mj-ink-soft)">
+        DEFINITION OF DONE
+        @if (!ticket()!.definitionOfDone?.trim()) {
+          <span class="text-[10px] px-1.5 py-0.5 rounded" style="background: var(--mj-red); color: #fff">Required</span>
+        }
+      </label>
+      <textarea
+        [ngModel]="draftDod()"
+        (ngModelChange)="auth.canEditTicket() && draftDod.set($event)"
+        (blur)="auth.canEditTicket() && saveDod()"
+        placeholder="What needs to be true for this ticket to be considered done…"
+        rows="3"
+        [readOnly]="!auth.canEditTicket()"
+        class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none resize-none border"
+        style="background: var(--mj-bg); border-color: var(--mj-line)"
+      ></textarea>
+      <div class="h-8 mb-4 flex items-start">
+        @if (dodDirty() && auth.canEditTicket()) {
+          <button
+            (click)="saveDod()"
+            class="mj-mono text-[10px] font-semibold mt-1 px-2 py-1 rounded border"
+            style="color: var(--mj-blue); border-color: var(--mj-blue)"
+          >
+            Save DoD
+          </button>
+        }
+      </div>
+
       <!-- Status + Priority -->
       <div class="grid grid-cols-2 gap-3 mb-4">
         <div>
           <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">STATUS</label>
           <select
             [ngModel]="ticket()!.status"
-            (ngModelChange)="store.updateTicket(ticket()!.id, { status: $event })"
+            (ngModelChange)="auth.canEditTicket() && changeStatus($event)"
+            [disabled]="!auth.canEditTicket()"
             class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none border"
             style="background: var(--mj-bg); border-color: var(--mj-line)"
           >
             @for (c of columns; track c.id) {
-              <option [value]="c.id">{{ c.label }}</option>
+              <option [value]="c.id" [disabled]="c.id === 'done' && !ticket()!.definitionOfDone?.trim()">{{ c.label }}{{ c.id === 'done' && !ticket()!.definitionOfDone?.trim() ? ' (DoD required)' : '' }}</option>
             }
           </select>
         </div>
@@ -73,7 +105,8 @@
           <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">PRIORITY</label>
           <select
             [ngModel]="ticket()!.priority"
-            (ngModelChange)="store.updateTicket(ticket()!.id, { priority: $event })"
+            (ngModelChange)="auth.canEditTicket() && store.updateTicket(ticket()!.id, { priority: $event })"
+            [disabled]="!auth.canEditTicket()"
             class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none border"
             style="background: var(--mj-bg); border-color: var(--mj-line)"
           >
@@ -84,13 +117,37 @@
         </div>
       </div>
 
-      <!-- Story Points + Sprint -->
+      <!-- % Complete -->
+      <div class="mb-4">
+        <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">
+          % COMPLETE
+          @if (isParent()) {
+            <span class="ml-1 mj-sans text-[10px] font-normal" style="color: var(--mj-ink-soft)">(avg of children)</span>
+          }
+        </label>
+        <div class="flex items-center gap-3 mt-1">
+          <input
+            type="range"
+            min="0" max="100" step="5"
+            [ngModel]="computedPct()"
+            (ngModelChange)="updatePercentComplete($event)"
+            [disabled]="isParent() || ticket()!.status === 'backlog' || !auth.canEditTicket()"
+            class="flex-1 accent-blue-600"
+          />
+          <span class="mj-mono text-sm font-semibold w-10 text-right" style="color: var(--mj-ink)">
+            {{ computedPct() }}%
+          </span>
+        </div>
+      </div>
+
+      <!-- Story Points + Week -->
       <div class="grid grid-cols-2 gap-3 mb-4">
         <div>
           <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">STORY POINTS</label>
           <select
             [ngModel]="ticket()!.storyPoints ?? ''"
-            (ngModelChange)="updateStoryPoints($event)"
+            (ngModelChange)="auth.canEditTicket() && updateStoryPoints($event)"
+            [disabled]="!auth.canEditTicket()"
             class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none border"
             style="background: var(--mj-bg); border-color: var(--mj-line)"
           >
@@ -101,16 +158,25 @@
           </select>
         </div>
         <div>
-          <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">SPRINT</label>
+          <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">WEEK</label>
           <select
-            [ngModel]="ticket()!.sprintId ?? ''"
-            (ngModelChange)="store.updateTicket(ticket()!.id, { sprintId: $event || null })"
+            [ngModel]="ticket()!.weekId ?? ''"
+            (ngModelChange)="auth.canEditTicket() && store.updateTicket(ticket()!.id, { weekId: $event || null })"
+            [disabled]="!auth.canEditTicket()"
             class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none border"
             style="background: var(--mj-bg); border-color: var(--mj-line)"
           >
-            <option value="">No sprint</option>
-            @for (s of sprintsForTicket(); track s.id) {
-              <option [value]="s.id">{{ s.name }}</option>
+            <option value="">No week</option>
+            @for (m of store.months(); track m.id) {
+              @if (!m.closed || ticket()!.weekId) {
+                <optgroup [label]="m.label">
+                  @for (w of store.weeksForMonth(m.id); track w.id) {
+                    @if (!w.closed || ticket()!.weekId === w.id) {
+                      <option [value]="w.id">Week {{ w.weekNum }} ({{ w.startDate | date:'MMM d' }} – {{ w.endDate | date:'MMM d' }})</option>
+                    }
+                  }
+                </optgroup>
+              }
             }
           </select>
         </div>
@@ -122,12 +188,13 @@
       }
 
       <!-- Project + Assignee -->
-      <div class="grid grid-cols-2 gap-3 mb-6">
+      <div class="grid grid-cols-2 gap-3 mb-4">
         <div>
           <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">PROJECT</label>
           <select
             [ngModel]="ticket()!.projectId"
-            (ngModelChange)="store.reassignProject(ticket()!.id, $event)"
+            (ngModelChange)="auth.canEditTicket() && store.reassignProject(ticket()!.id, $event)"
+            [disabled]="!auth.canEditTicket()"
             class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none border"
             style="background: var(--mj-bg); border-color: var(--mj-line)"
           >
@@ -140,52 +207,149 @@
           <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">ASSIGNEE</label>
           <select
             [ngModel]="ticket()!.resourceId ?? ''"
-            (ngModelChange)="store.updateTicket(ticket()!.id, { resourceId: $event || null })"
+            (ngModelChange)="auth.canEditTicket() && store.updateTicket(ticket()!.id, { resourceId: $event || null })"
+            [disabled]="!auth.canEditTicket()"
             class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none border"
             style="background: var(--mj-bg); border-color: var(--mj-line)"
           >
             <option value="">Unassigned</option>
             @for (r of store.resources(); track r.id) {
-              <option [value]="r.id">{{ r.name }}</option>
+              <option [value]="r.id">{{ r.displayName ?? r.username }}</option>
             }
           </select>
         </div>
       </div>
 
+      <!-- Linked members -->
+      <div class="mb-6">
+        <button
+          type="button"
+          [disabled]="!auth.canEditTicket()"
+          (click)="auth.canEditTicket() && linkedMembersOpen.set(!linkedMembersOpen())"
+          class="w-full flex items-center justify-between mb-2 text-left"
+        >
+          <span class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">
+            LINKED MEMBERS
+          </span>
+          <span class="mj-sans text-[11px]" style="color: var(--mj-ink-soft)">
+            {{ linkedMembersOpen() ? 'Hide' : 'Show' }} ({{ linkedMembers().length }})
+          </span>
+        </button>
+
+        @if (!linkedMembersOpen()) {
+          <div class="flex flex-wrap gap-2">
+            @if (linkedMembers().length === 0) {
+              <span class="mj-sans text-xs" style="color: var(--mj-ink-soft)">No members linked.</span>
+            } @else {
+              @for (member of linkedMembers().slice(0, 2); track member.id) {
+                <span class="mj-mono text-[10px] font-semibold px-2 py-1 rounded-full border" style="background: var(--mj-bg); border-color: var(--mj-line); color: var(--mj-ink-soft)">
+                  {{ member.displayName ?? member.username }}
+                </span>
+              }
+              @if (linkedMembers().length > 2) {
+                <span class="mj-mono text-[10px] font-semibold px-2 py-1 rounded-full border" style="background: var(--mj-bg); border-color: var(--mj-line); color: var(--mj-ink-soft)">
+                  +{{ linkedMembers().length - 2 }} more
+                </span>
+              }
+            }
+          </div>
+        } @else {
+          <div class="space-y-2 rounded-md border p-2" style="background: var(--mj-bg); border-color: var(--mj-line)">
+            @for (member of store.resources(); track member.id) {
+              <label class="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  [checked]="isLinkedMember(member.id)"
+                  (change)="toggleMember(member.id)"
+                />
+                <span class="mj-sans">{{ member.displayName ?? member.username }}</span>
+              </label>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Parent + children -->
+      <div class="mb-6 space-y-4">
+        <div>
+          <label class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">PARENT TICKET</label>
+          <select
+            [ngModel]="ticket()!.parentTicketId ?? ''"
+            (ngModelChange)="auth.canEditTicket() && store.updateTicket(ticket()!.id, { parentTicketId: $event || null })"
+            [disabled]="!auth.canEditTicket()"
+            class="mj-sans w-full text-sm mt-1 p-2 rounded-md outline-none border"
+            style="background: var(--mj-bg); border-color: var(--mj-line)"
+          >
+            <option value="">No parent</option>
+            @for (candidate of parentTicketOptions(); track candidate.id) {
+              <option [value]="candidate.id">{{ store.ticketKey(candidate) }} · {{ candidate.title }}</option>
+            }
+          </select>
+        </div>
+
+        @if (parentTicket(); as parent) {
+          <div class="rounded-md border p-2" style="background: var(--mj-bg); border-color: var(--mj-line)">
+            <p class="mj-mono text-[10px] font-semibold" style="color: var(--mj-ink-soft)">PARENT</p>
+            <p class="mj-sans text-sm font-medium mt-1">{{ store.ticketKey(parent) }} · {{ parent.title }}</p>
+          </div>
+        }
+
+        <div>
+          <p class="mj-mono text-[11px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">CHILD TICKETS</p>
+          @if (childTickets().length === 0) {
+            <p class="mj-sans text-xs mt-1" style="color: var(--mj-ink-soft)">No linked children.</p>
+          } @else {
+            <ul class="mt-2 space-y-2">
+              @for (child of childTickets(); track child.id) {
+                <li class="rounded-md border px-2 py-1.5" style="border-color: var(--mj-line)">
+                  <span class="mj-sans text-sm" style="color: var(--mj-ink)">
+                    {{ store.ticketKey(child) }} · {{ child.title }}
+                  </span>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      </div>
+
       <!-- Delete -->
-      <button
-        (click)="deleteAndClose()"
-        class="mj-sans flex items-center gap-2 text-sm px-3 py-2 rounded-md border"
-        style="color: var(--mj-red); border-color: var(--mj-red)"
-      >
-        <app-icon name="trash" [size]="14" />
-        Delete ticket
-      </button>
+      @if (auth.canDeleteTicket()) {
+        <button
+          (click)="deleteAndClose()"
+          class="mj-sans flex items-center gap-2 text-sm px-3 py-2 rounded-md border"
+          style="color: var(--mj-red); border-color: var(--mj-red)"
+        >
+          <app-icon name="trash" [size]="14" />
+          Delete ticket
+        </button>
+      }
 
       <!-- ─── Update Comments ─────────────────────────────────────────────── -->
       <div class="mt-6 pt-5 border-t" style="border-color: var(--mj-line)">
         <p class="mj-mono text-[11px] font-semibold tracking-wide mb-3" style="color: var(--mj-ink-soft)">UPDATES</p>
 
-        <textarea
-          [ngModel]="newComment()"
-          (ngModelChange)="newComment.set($event)"
-          (keydown.control.enter)="submitComment()"
-          placeholder="Write an update…"
-          rows="3"
-          class="mj-sans w-full text-sm p-2 rounded-md outline-none resize-none border"
-          style="background: var(--mj-bg); border-color: var(--mj-line)"
-        ></textarea>
-        <div class="flex justify-end mt-2 mb-4">
-          <button
-            (click)="submitComment()"
-            [disabled]="!newComment().trim()"
-            class="mj-sans flex items-center gap-2 text-sm px-3 py-2 rounded-md border disabled:opacity-40"
-            style="background: var(--mj-ink); color: #fff; border-color: var(--mj-ink)"
-          >
-            <app-icon name="plus" [size]="14" />
-            Add update
-          </button>
-        </div>
+        @if (auth.canEditTicket()) {
+          <textarea
+            [ngModel]="newComment()"
+            (ngModelChange)="newComment.set($event)"
+            (keydown.control.enter)="submitComment()"
+            placeholder="Write an update…"
+            rows="3"
+            class="mj-sans w-full text-sm p-2 rounded-md outline-none resize-none border"
+            style="background: var(--mj-bg); border-color: var(--mj-line)"
+          ></textarea>
+          <div class="flex justify-end mt-2 mb-4">
+            <button
+              (click)="submitComment()"
+              [disabled]="!newComment().trim()"
+              class="mj-sans flex items-center gap-2 text-sm px-3 py-2 rounded-md border disabled:opacity-40"
+              style="background: var(--mj-ink); color: #fff; border-color: var(--mj-ink)"
+            >
+              <app-icon name="plus" [size]="14" />
+              Add update
+            </button>
+          </div>
+        }
 
         @if (commentsLoading()) {
           <!-- Skeleton shimmer while loading -->
@@ -228,6 +392,67 @@
       </div>
       <!-- ──────────────────────────────────────────────────────────────── -->
 
+      <!-- ─── Audit Trail ───────────────────────────────────────────────── -->
+      <div class="mt-6 pt-5 border-t" style="border-color: var(--mj-line)">
+        <p class="mj-mono text-[11px] font-semibold tracking-wide mb-3" style="color: var(--mj-ink-soft)">HISTORY</p>
+
+        @if (historyLoading()) {
+          <div class="space-y-2">
+            @for (_ of [1,2]; track $index) {
+              <div class="h-3 rounded animate-pulse" style="background: var(--mj-line); width: 60%"></div>
+            }
+          </div>
+        } @else if (history().length === 0) {
+          <p class="mj-sans text-xs" style="color: var(--mj-ink-soft)">No history yet.</p>
+        } @else {
+          <ol class="space-y-2">
+            @for (h of history(); track h.id) {
+              <li class="flex gap-3 items-start">
+                <div class="mt-1.5 w-2 h-2 rounded-full flex-shrink-0" style="background: var(--mj-blue)"></div>
+                <div class="min-w-0">
+                  @if (h.field === 'created') {
+                    <p class="mj-sans text-xs" style="color: var(--mj-ink)">
+                      Ticket created with status <strong>{{ h.newValue }}</strong>
+                    </p>
+                  } @else {
+                    <p class="mj-sans text-xs" style="color: var(--mj-ink)">
+                      <strong>{{ h.field }}</strong> changed from
+                      <span style="color: var(--mj-ink-soft)">{{ h.oldValue ?? '—' }}</span>
+                      → <strong>{{ h.newValue }}</strong>
+                    </p>
+                  }
+                  <p class="mj-mono text-[10px] mt-0.5" style="color: var(--mj-ink-soft)">
+                    {{ h.changedBy }} · {{ formatDate(h.changedAt) }}
+                  </p>
+                </div>
+              </li>
+            }
+          </ol>
+        }
+      </div>
+
+    </div>
+  </div>
+}
+
+<!-- ─── Confirm Dialog ──────────────────────────────────────────────────── -->
+@if (confirmMessage()) {
+  <div class="fixed inset-0 z-40 flex items-center justify-center">
+    <div class="absolute inset-0" style="background: rgba(28,35,51,0.5)"></div>
+    <div class="relative bg-white rounded-xl shadow-xl p-6 mx-4 w-full max-w-sm">
+      <p class="mj-sans text-sm font-medium mb-5 leading-relaxed">{{ confirmMessage() }}</p>
+      <div class="flex justify-end gap-3">
+        <button
+          (click)="confirmNo()"
+          class="mj-sans text-sm px-4 py-2 rounded-md border"
+          style="border-color: var(--mj-line); color: var(--mj-ink-soft)"
+        >Cancel</button>
+        <button
+          (click)="confirmYes()"
+          class="mj-sans text-sm font-semibold px-4 py-2 rounded-md text-white"
+          style="background: var(--mj-red)"
+        >Confirm</button>
+      </div>
     </div>
   </div>
 }

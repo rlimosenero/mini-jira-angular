@@ -1,6 +1,7 @@
 export const environment = {
   production: false,
-  apiBaseUrl: 'http://10.233.132.52:8080',
+  //apiBaseUrl: 'https://10.233.132.52',
+  apiBaseUrl: 'http://localhost:8080/api/v1',
 } as const;
 
 

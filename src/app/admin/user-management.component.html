@@ -1,0 +1,193 @@
+<div class="fixed inset-0 z-20 flex justify-end" (click)="close.emit()">
+  <div class="flex-1" style="background: rgba(28,35,51,0.25)"></div>
+  <div class="w-full sm:w-[480px] h-full overflow-y-auto p-5 bg-white border-l" style="border-color: var(--mj-line)" (click)="$event.stopPropagation()">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-5">
+      <h2 class="mj-mono text-sm font-semibold tracking-wide">USER MANAGEMENT</h2>
+      <button (click)="close.emit()" aria-label="Close">
+        <app-icon name="x" [size]="18" style="color: var(--mj-ink-soft)" />
+      </button>
+    </div>
+
+    <!-- Error banner -->
+    @if (error()) {
+      <div class="mb-4 px-3 py-2 rounded-md text-xs mj-sans" style="background: #FCE9E7; color: var(--mj-red)">
+        {{ error() }}
+        <button class="ml-2 underline" (click)="error.set(null)">Dismiss</button>
+      </div>
+    }
+
+    <!-- Loading -->
+    @if (loading()) {
+      <p class="mj-sans text-sm" style="color: var(--mj-ink-soft)">Loading users…</p>
+    } @else {
+
+      <!-- User rows -->
+      <div class="flex flex-col gap-2 mb-5">
+        @for (u of users(); track u.id) {
+          <div class="rounded-md border p-3 flex flex-col gap-2" style="border-color: var(--mj-line)">
+
+            <!-- Row 1: username + saving indicator + delete -->
+            <div class="flex items-center gap-2">
+              <span class="mj-mono text-xs font-semibold flex-1 truncate" style="color: var(--mj-ink)">{{ u.username }}</span>
+              @if (saving() === u.id) {
+                <span class="mj-mono text-[10px]" style="color: var(--mj-ink-soft)">saving…</span>
+              }
+              <button (click)="deleteUser(u)" [attr.aria-label]="'Delete ' + u.username" title="Delete user">
+                <app-icon name="trash" [size]="13" style="color: var(--mj-ink-soft)" />
+              </button>
+            </div>
+
+            <!-- Row 2: display name input -->
+            <div class="flex items-center gap-2">
+              <label class="mj-mono text-[10px] font-semibold tracking-wide w-24 flex-shrink-0" style="color: var(--mj-ink-soft)">DISPLAY NAME</label>
+              <input
+                class="mj-sans text-sm flex-1 px-2 py-1 rounded outline-none border"
+                style="background: var(--mj-bg); border-color: var(--mj-line)"
+                [ngModel]="u.displayName ?? ''"
+                (ngModelChange)="u.displayName = $event"
+                (blur)="saveDisplayName(u)"
+                (keydown.enter)="saveDisplayName(u)"
+                placeholder="e.g. Jane Smith"
+              />
+            </div>
+
+            <!-- Row 3: role dropdown -->
+            <div class="flex items-center gap-2">
+              <label class="mj-mono text-[10px] font-semibold tracking-wide w-24 flex-shrink-0" style="color: var(--mj-ink-soft)">ROLE</label>
+              <select
+                class="mj-sans text-sm flex-1 px-2 py-1 rounded outline-none border"
+                style="background: var(--mj-bg); border-color: var(--mj-line)"
+                [ngModel]="u.role"
+                (ngModelChange)="u.role = $event; saveRole(u)"
+              >
+                @for (r of roles; track r) {
+                  <option [value]="r">{{ r }}</option>
+                }
+              </select>
+            </div>
+
+            <!-- Row 4: reset password toggle -->
+            @if (!resetStates()[u.id]) {
+              <button
+                (click)="toggleResetForm(u.id)"
+                class="mj-mono text-[10px] font-semibold tracking-wide text-left"
+                style="color: var(--mj-ink-soft)"
+              >
+                ↺ Reset password
+              </button>
+            } @else {
+              @let rs = resetStates()[u.id];
+              <div class="border-t pt-2 mt-1 flex flex-col gap-1.5" style="border-color: var(--mj-line)">
+                <p class="mj-mono text-[10px] font-semibold tracking-wide" style="color: var(--mj-ink-soft)">RESET PASSWORD</p>
+                @if (rs.error) {
+                  <p class="mj-sans text-xs" style="color: var(--mj-red)">{{ rs.error }}</p>
+                }
+                @if (rs.done) {
+                  <p class="mj-sans text-xs" style="color: var(--mj-green)">✓ Password reset.</p>
+                } @else {
+                  <div class="flex gap-2">
+                    <input
+                      type="password"
+                      placeholder="New password"
+                      class="mj-sans text-sm flex-1 px-2 py-1 rounded outline-none border"
+                      style="background: var(--mj-bg); border-color: var(--mj-line)"
+                      [ngModel]="rs.newPassword"
+                      (ngModelChange)="setResetPassword(u.id, $event)"
+                      (keydown.enter)="adminReset(u)"
+                    />
+                    <button
+                      (click)="adminReset(u)"
+                      [disabled]="rs.saving"
+                      class="mj-sans text-xs px-2 py-1 rounded text-white"
+                      style="background: var(--mj-ink)"
+                    >{{ rs.saving ? '…' : 'Set' }}</button>
+                    <button
+                      (click)="toggleResetForm(u.id)"
+                      class="mj-sans text-xs px-2 py-1 rounded border"
+                      style="border-color: var(--mj-line); color: var(--mj-ink-soft)"
+                    >✕</button>
+                  </div>
+                }
+              </div>
+            }
+
+          </div>
+        } @empty {
+          <p class="mj-sans text-sm" style="color: var(--mj-ink-soft)">No users found.</p>
+        }
+      </div>
+
+      <!-- Create user section -->
+      <div class="border-t pt-4" style="border-color: var(--mj-line)">
+        @if (!showCreateForm()) {
+          <button
+            (click)="showCreateForm.set(true)"
+            class="mj-sans text-sm px-3 py-2 rounded-md text-white w-full"
+            style="background: var(--mj-ink)"
+          >
+            + Create New User
+          </button>
+        } @else {
+          <p class="mj-mono text-[11px] font-semibold tracking-wide mb-3" style="color: var(--mj-ink-soft)">NEW USER</p>
+
+          @if (createError()) {
+            <div class="mb-3 px-3 py-2 rounded-md text-xs mj-sans" style="background: #FCE9E7; color: var(--mj-red)">
+              {{ createError() }}
+            </div>
+          }
+
+          <div class="flex flex-col gap-2">
+            <input
+              [(ngModel)]="newUsername"
+              placeholder="Username *"
+              class="mj-sans text-sm px-2 py-1.5 rounded-md outline-none border"
+              style="background: var(--mj-bg); border-color: var(--mj-line)"
+            />
+            <input
+              [(ngModel)]="newPassword"
+              type="password"
+              placeholder="Password *"
+              class="mj-sans text-sm px-2 py-1.5 rounded-md outline-none border"
+              style="background: var(--mj-bg); border-color: var(--mj-line)"
+            />
+            <input
+              [(ngModel)]="newDisplayName"
+              placeholder="Display name (optional)"
+              class="mj-sans text-sm px-2 py-1.5 rounded-md outline-none border"
+              style="background: var(--mj-bg); border-color: var(--mj-line)"
+            />
+            <select
+              [(ngModel)]="newRole"
+              class="mj-sans text-sm px-2 py-1.5 rounded-md outline-none border"
+              style="background: var(--mj-bg); border-color: var(--mj-line)"
+            >
+              @for (r of roles; track r) {
+                <option [value]="r">{{ r }}</option>
+              }
+            </select>
+            <div class="flex gap-2">
+              <button
+                (click)="createUser()"
+                [disabled]="creating()"
+                class="mj-sans text-sm px-3 py-2 rounded-md text-white flex-1"
+                style="background: var(--mj-ink)"
+              >
+                {{ creating() ? 'Creating…' : 'Create User' }}
+              </button>
+              <button
+                (click)="showCreateForm.set(false); createError.set(null)"
+                class="mj-sans text-sm px-3 py-2 rounded-md border flex-1"
+                style="border-color: var(--mj-line); color: var(--mj-ink-soft)"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+
+    }
+  </div>
+</div>

@@ -1,3 +1,13 @@
+export interface TicketHistory {
+  id: string;
+  ticketId: string;
+  field: string;
+  oldValue: string | null;
+  newValue: string | null;
+  changedBy: string;
+  changedAt: string;
+}
+
 export type Status   = 'backlog' | 'progress' | 'review' | 'done';
 export type Priority = 'low' | 'medium' | 'high' | 'urgent';
 
@@ -9,8 +19,25 @@ export interface Project {
 
 export interface Resource {
   id: string;
-  name: string;
-  role: string;
+  displayName?: string; // set by admin — human-readable name shown on cards/tickets
+  username: string;     // login username
+  role: string;         // ADMIN | PROJECT_MANAGER | DEVELOPER | VIEWER
+
+  /** @deprecated use displayName — kept for backward compat with existing components */
+  name?: string;
+}
+
+export interface TicketMember {
+  id: string;
+  ticketId: string;
+  resourceId: string;
+  role?: 'owner' | 'member' | 'reviewer';
+}
+
+export interface ProjectMember {
+  id: string;
+  projectId: string;
+  resourceId: string;
 }
 
 export interface Sprint {
@@ -21,16 +48,35 @@ export interface Sprint {
   endDate: string;
 }
 
+export interface Month {
+  id: string;       // "2026-12" format
+  year: number;
+  month: number;    // 1–12
+  label: string;    // "December 2026"
+  closed: boolean;
+}
+
+export interface Week {
+  id: string;
+  monthId: string;
+  weekNum: number;  // 1–5
+  startDate: string;
+  endDate: string;
+  closed: boolean;
+}
+
 export interface User {
   id: string;
   username: string;
-  password: string;
+  role: 'ADMIN' | 'PROJECT_MANAGER' | 'DEVELOPER' | 'VIEWER';
+  displayName?: string | null;
 }
 
 export interface Ticket {
   id: string;
   projectId: string;
   sprintId: string | null;
+  parentTicketId: string | null;
   num: number;
   title: string;
   description: string;
@@ -39,7 +85,11 @@ export interface Ticket {
   resourceId: string | null;
   storyPoints: number | null;
   completedAt: string | null; // ISO date; set automatically when status → 'done'
-  createdAt?: string | null;  // ISO datetime; populated server-side (optional until all records are migrated)
+  createdAt?: string | null;  // ISO datetime; populated server-side
+  updatedAt?: string | null;  // ISO datetime; set on every save
+  definitionOfDone?: string | null; // mandatory before moving to done
+  percentComplete?: number | null;  // 0-100; manual on child/standalone; computed on parent
+  weekId?: string | null;           // references weeks.id — replaces sprintId long-term
 }
 
 export interface TicketComment {
@@ -60,6 +110,7 @@ export interface AuthResponse {
   userId: string;
   username: string;
   role: 'ADMIN' | 'PROJECT_MANAGER' | 'DEVELOPER' | 'VIEWER';
+  displayName?: string | null;
 }
 
 export const COLORS = {

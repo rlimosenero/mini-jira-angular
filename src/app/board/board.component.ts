@@ -43,8 +43,11 @@ export class BoardComponent {
     return this.store.tickets().filter((t) => t.parentTicketId === ticketId).length;
   }
 
-  childDone(ticketId: string): number {
-    return this.store.tickets().filter((t) => t.parentTicketId === ticketId && t.status === 'done').length;
+  childAvgPct(ticketId: string): number {
+    const children = this.store.tickets().filter((t) => t.parentTicketId === ticketId);
+    if (children.length === 0) return 0;
+    const sum = children.reduce((acc, t) => acc + (t.percentComplete ?? 0), 0);
+    return Math.round(sum / children.length);
   }
 
   onDrop(event: CdkDragDrop<Ticket[]>, status: Status): void {

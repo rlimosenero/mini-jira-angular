@@ -65,6 +65,14 @@
           <app-icon name="bar-chart" [size]="15" />
           Summary
         </button>
+        <button
+          (click)="showUserManagement.set(true)"
+          class="mj-sans text-sm flex items-center gap-1.5 px-3 py-2 rounded-md border"
+          style="background: var(--mj-card); border-color: var(--mj-line)"
+        >
+          <app-icon name="settings" [size]="15" />
+          Users
+        </button>
       }
 
       @if (auth.canExport()) {
@@ -78,6 +86,14 @@
         </button>
       }
 
+      <button
+        (click)="showChangePassword.set(true)"
+        class="mj-sans text-sm px-3 py-2 rounded-md border"
+        style="background: var(--mj-card); border-color: var(--mj-line); color: var(--mj-ink-soft)"
+        title="Change your password"
+      >
+        <app-icon name="settings" [size]="14" />
+      </button>
       <button
         (click)="auth.logout()"
         class="mj-sans text-sm px-3 py-2 rounded-md border"
@@ -142,29 +158,28 @@
             >
               <option value="all">All Team</option>
               @for (r of store.resources(); track r.id) {
-                <option [value]="r.id">{{ r.name }}</option>
+                <option [value]="r.id">{{ r.displayName ?? r.username }}</option>
               }
             </select>
           } @else {
             <div class="mj-sans text-sm px-3 py-2 rounded-md border" style="background: var(--mj-bg); border-color: var(--mj-line)">
-              {{ developerResource()?.name ?? auth.currentUser()?.username }}
+              {{ developerResource()?.displayName ?? auth.currentUser()?.username }}
             </div>
           }
         </div>
 
-        <!-- Sprint -->
+        <!-- Week -->
         <div>
-          <label class="mj-mono text-[11px] font-semibold tracking-wide block mb-1" style="color: var(--mj-ink-soft)">Sprint</label>
+          <label class="mj-mono text-[11px] font-semibold tracking-wide block mb-1" style="color: var(--mj-ink-soft)">Week</label>
           <select
-            [ngModel]="pendingSprintId()"
-            (ngModelChange)="pendingSprintId.set($event)"
+            [ngModel]="pendingWeekId()"
+            (ngModelChange)="pendingWeekId.set($event)"
             class="mj-sans w-full text-sm px-3 py-2 rounded-md border outline-none"
             style="background: var(--mj-bg); border-color: var(--mj-line)"
           >
-            <option value="all">All Sprints</option>
-            <option value="none">No Sprint</option>
-            @for (s of sprintsForDropdown(); track s.id) {
-              <option [value]="s.id">{{ s.label }}</option>
+            <option value="all">All Weeks</option>
+            @for (w of weekFilterOptions(); track w.id) {
+              <option [value]="w.id">{{ w.label }}{{ w.closed ? ' (closed)' : '' }}</option>
             }
           </select>
         </div>
@@ -207,7 +222,7 @@
               style="color: var(--mj-ink-soft); border: 1px dashed var(--mj-line)"
             >
               <app-icon name="plus" [size]="11" />
-              NEW SPRINT
+              NEW WEEK
             </button>
           }
         </div>
@@ -246,6 +261,14 @@
 
     @if (showProjectSummary()) {
       <app-project-summary (closed)="showProjectSummary.set(false)" />
+    }
+
+    @if (showUserManagement()) {
+      <app-user-management (close)="showUserManagement.set(false)" />
+    }
+
+    @if (showChangePassword()) {
+      <app-change-password (close)="showChangePassword.set(false)" />
     }
   </div>
 }

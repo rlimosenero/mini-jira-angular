@@ -15,18 +15,18 @@
           <div class="flex items-center gap-3 p-2">
             <span
               class="mj-mono text-[11px] font-semibold w-8 h-8 rounded-full flex items-center justify-center text-white flex-shrink-0"
-              [style.background]="colorFor(r.name)"
+              [style.background]="colorFor(r.displayName ?? r.username)"
             >
-              {{ initials(r.name) }}
+              {{ initials(r.displayName ?? r.username) }}
             </span>
             <div class="flex-1 min-w-0">
-              <p class="mj-sans text-sm font-medium leading-tight">{{ r.name }}</p>
+              <p class="mj-sans text-sm font-medium leading-tight">{{ r.displayName ?? r.username }}</p>
               <p class="mj-sans text-xs" style="color: var(--mj-ink-soft)">{{ r.role }}</p>
             </div>
             <span class="mj-mono text-xs px-2 py-0.5 rounded-full" style="background: var(--mj-bg); color: var(--mj-ink-soft)">
               {{ openCount(r.id) }} open
             </span>
-            <button (click)="store.removeResource(r.id)" [attr.aria-label]="'Remove ' + r.name">
+            <button (click)="store.removeResource(r.id)" [attr.aria-label]="'Remove ' + (r.displayName ?? r.username)">
               <app-icon name="trash" [size]="14" style="color: var(--mj-ink-soft)" />
             </button>
           </div>

@@ -17,26 +17,29 @@ export class TicketCardComponent {
   projectLabel = input<string | undefined>(undefined);
   ticketKey    = input.required<string>();
   childTotal   = input<number>(0);
-  childDone    = input<number>(0);
+  childAvgPct  = input<number>(0); // average percentComplete of children (for parent tickets)
 
   open = output<string>();
 
   priorityLabel(): string { return PRIORITY_META[this.ticket().priority].label; }
   priorityColor(): string { return PRIORITY_META[this.ticket().priority].color; }
-  avatarColor(): string   { return colorFor(this.resource()?.name); }
-  avatarInitials(): string { return initials(this.resource()?.name); }
+  avatarColor(): string   { return colorFor(this.resource()?.displayName); }
+  avatarInitials(): string { return initials(this.resource()?.displayName); }
 
   percentComplete(): number {
-    const total = this.childTotal();
-    if (total === 0) return 0;
-    return Math.round((this.childDone() / total) * 100);
+    if (this.childTotal() > 0) {
+      // Parent ticket — use average of children's percentComplete
+      return this.childAvgPct();
+    }
+    // Child or standalone — use manual field
+    return this.ticket().percentComplete ?? 0;
   }
 
   formatUpdated(): string {
     const iso = this.ticket().updatedAt ?? this.ticket().createdAt;
     if (!iso) return '';
-    const hasZone = /(?:Z|[+-]\d{2}:\d{2})$/i.test(iso);
-    return new Date(hasZone ? iso : `${iso}Z`).toLocaleString('en-US', {
+    // Parse as-is — backend stores local PH time without timezone suffix
+    return new Date(iso).toLocaleString('en-US', {
       month: 'short', day: 'numeric', year: 'numeric',
       hour: 'numeric', minute: '2-digit',
     });

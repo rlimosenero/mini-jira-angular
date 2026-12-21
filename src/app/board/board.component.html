@@ -25,7 +25,7 @@
               [sprint]="store.sprintById(t.sprintId)"
               [projectLabel]="showProjectLabel() ? store.projectById(t.projectId)?.name : undefined"
               [childTotal]="childTotal(t.id)"
-              [childDone]="childDone(t.id)"
+              [childAvgPct]="childAvgPct(t.id)"
               (open)="openTicket.emit($event)"
             />
           }

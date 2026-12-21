@@ -1,114 +1,111 @@
 <div class="fixed inset-0 z-20 flex justify-end" (click)="close.emit()">
   <div class="flex-1" style="background: rgba(28,35,51,0.25)"></div>
-  <div
-    class="w-full sm:w-[28rem] h-full overflow-y-auto p-5 bg-white border-l"
-    style="border-color: var(--mj-line)"
-    (click)="$event.stopPropagation()"
-  >
-    <div class="flex items-center justify-between mb-1">
+  <div class="w-full sm:w-[480px] h-full overflow-y-auto p-5 bg-white border-l" style="border-color: var(--mj-line)" (click)="$event.stopPropagation()">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-2">
       <h2 class="mj-mono text-sm font-semibold tracking-wide">VELOCITY</h2>
       <button (click)="close.emit()" aria-label="Close">
         <app-icon name="x" [size]="18" style="color: var(--mj-ink-soft)" />
       </button>
     </div>
-    <p class="mj-sans text-xs mb-5" style="color: var(--mj-ink-soft)">
-      Story points completed per sprint.
-    </p>
+    <p class="mj-sans text-xs mb-5" style="color: var(--mj-ink-soft)">Story points completed per week.</p>
 
+    <!-- Bar chart -->
     @if (velocityData().length === 0) {
-      <p class="mj-sans text-sm" style="color: var(--mj-ink-soft)">No sprints yet. Add one below.</p>
+      <p class="mj-sans text-sm" style="color: var(--mj-ink-soft)">No weeks yet. Open a month below.</p>
     } @else {
-      <div class="flex items-end gap-3 mb-2" style="height: 160px">
-        @for (d of velocityData(); track d.sprintId) {
-          <div class="flex-1 flex flex-col items-center justify-end h-full">
-            <span class="mj-mono text-[11px] font-semibold mb-1" style="color: var(--mj-ink)">{{ d.completed }}</span>
-            <div class="w-full flex items-end justify-center gap-1" style="height: 130px">
-              <div
-                class="rounded-t-md w-full"
-                style="background: var(--mj-blue)"
-                [style.height.px]="barHeight(d.completed)"
-                [title]="d.completed + ' pts completed'"
-              ></div>
-              @if (d.committed > d.completed) {
-                <div
-                  class="rounded-t-md w-2"
-                  style="background: var(--mj-line)"
-                  [style.height.px]="barHeight(d.committed)"
-                  [title]="d.committed + ' pts committed'"
-                ></div>
-              }
-            </div>
-            <span class="mj-mono text-[10px] mt-2 text-center" style="color: var(--mj-ink-soft)">{{ d.name }}</span>
+      <div class="flex items-end gap-2 mb-2 overflow-x-auto pb-1" style="height: 160px">
+        @for (d of velocityData(); track d.weekId) {
+          <div class="flex-shrink-0 flex flex-col items-center justify-end h-full" style="min-width: 36px">
+            <span class="mj-mono text-[9px] mb-0.5" style="color: var(--mj-ink-soft)">{{ d.completed }}</span>
+            <div [style.height.px]="barHeight(d.completed)" class="w-6 rounded-t-sm" style="background: var(--mj-blue)"></div>
+            <div [style.height.px]="barHeight(d.committed) - barHeight(d.completed)" class="w-6" style="background: var(--mj-line)"></div>
+            <span class="mj-mono text-[9px] mt-1 text-center" style="color: var(--mj-ink-soft)">W{{ d.weekNum }}</span>
           </div>
         }
       </div>
-
-      <div class="flex items-center gap-4 mb-5 px-1">
-        <div class="flex items-center gap-1.5">
-          <span class="w-2.5 h-2.5 rounded-sm" style="background: var(--mj-blue)"></span>
-          <span class="mj-sans text-xs" style="color: var(--mj-ink-soft)">Completed</span>
-        </div>
-        <div class="flex items-center gap-1.5">
-          <span class="w-2.5 h-2.5 rounded-sm" style="background: var(--mj-line)"></span>
-          <span class="mj-sans text-xs" style="color: var(--mj-ink-soft)">Committed</span>
-        </div>
+      <div class="flex gap-4 mb-5">
+        <span class="mj-sans text-xs flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm" style="background: var(--mj-blue)"></span> Completed</span>
+        <span class="mj-sans text-xs flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm" style="background: var(--mj-line)"></span> Remaining</span>
       </div>
-
       <div class="rounded-lg p-3 mb-5" style="background: var(--mj-bg)">
         <p class="mj-mono text-[11px] font-semibold tracking-wide mb-1" style="color: var(--mj-ink-soft)">AVERAGE VELOCITY</p>
         <p class="mj-mono text-2xl font-semibold">
-          {{ avgVelocity() }} <span class="text-sm font-normal" style="color: var(--mj-ink-soft)">pts / sprint</span>
+          {{ avgVelocity() }} <span class="text-sm font-normal" style="color: var(--mj-ink-soft)">pts / week</span>
         </p>
       </div>
     }
 
-    <div class="mj-perf my-5"></div>
-    <h3 class="mj-mono text-xs font-semibold tracking-wide mb-2" style="color: var(--mj-ink-soft)">SPRINTS</h3>
-    <div class="flex flex-col gap-2">
-      @for (s of projectSprints(); track s.id) {
-        <div class="p-2 rounded-md border" style="border-color: var(--mj-line)">
-          <div class="flex items-center justify-between mb-2">
-            <input
-              [ngModel]="s.name"
-              (ngModelChange)="updateSprintName(s.id, $event)"
-              class="mj-sans text-sm font-medium outline-none flex-1"
-            />
-            <button (click)="store.removeSprint(s.id)" [attr.aria-label]="'Remove ' + s.name">
-              <app-icon name="trash" [size]="13" style="color: var(--mj-ink-soft)" />
-            </button>
-          </div>
-          <div class="flex items-center gap-2">
-            <input
-              type="date"
-              [ngModel]="s.startDate"
-              (ngModelChange)="updateSprintStart(s.id, $event)"
-              class="mj-mono text-xs p-1.5 rounded outline-none flex-1 border"
-              style="background: var(--mj-bg); border-color: var(--mj-line)"
-            />
-            <span class="text-xs" style="color: var(--mj-ink-soft)">–</span>
-            <input
-              type="date"
-              [ngModel]="s.endDate"
-              (ngModelChange)="updateSprintEnd(s.id, $event)"
-              class="mj-mono text-xs p-1.5 rounded outline-none flex-1 border"
-              style="background: var(--mj-bg); border-color: var(--mj-line)"
-            />
-          </div>
-        </div>
-      }
-    </div>
+    <div class="mj-perf my-4" style="border-top: 1px solid var(--mj-line)"></div>
 
-    @if (activeProjectId() !== 'all') {
-      <button
-        (click)="store.addSprint(activeProjectId())"
-        class="mj-sans text-xs flex items-center gap-1 px-3 py-2 mt-3 rounded-lg"
-        style="color: var(--mj-ink-soft); border: 1px dashed var(--mj-line)"
-      >
-        <app-icon name="plus" [size]="13" />
-        New sprint
-      </button>
-    } @else {
-      <p class="mj-sans text-xs mt-3" style="color: var(--mj-ink-soft)">Select a single project to add a new sprint.</p>
+    <!-- Months & Weeks list -->
+    <h3 class="mj-mono text-xs font-semibold tracking-wide mb-3" style="color: var(--mj-ink-soft)">MONTHS & WEEKS</h3>
+
+    @for (m of store.months(); track m.id) {
+      <div class="rounded-md border mb-3" style="border-color: var(--mj-line)">
+        <!-- Month header -->
+        <div class="flex items-center justify-between px-3 py-2" style="background: var(--mj-bg); border-radius: 6px 6px 0 0">
+          <div class="flex items-center gap-2">
+            <span class="mj-mono text-xs font-semibold">{{ m.label }}</span>
+            @if (m.closed) {
+              <span class="mj-mono text-[10px] px-1.5 py-0.5 rounded" style="background: var(--mj-line); color: var(--mj-ink-soft)">CLOSED</span>
+            }
+          </div>
+          @if (!m.closed && auth.canManageTeam()) {
+            <button (click)="closeMonth(m.id)" class="mj-mono text-[10px] font-semibold" style="color: var(--mj-red)">
+              Close Month
+            </button>
+          }
+        </div>
+        <!-- Week rows -->
+        <div class="divide-y" style="border-color: var(--mj-line)">
+          @for (w of store.weeksForMonth(m.id); track w.id) {
+            <div class="flex items-center justify-between px-3 py-2">
+              <div>
+                <span class="mj-sans text-sm">Week {{ w.weekNum }}</span>
+                <span class="mj-sans text-xs ml-2" style="color: var(--mj-ink-soft)">
+                  {{ w.startDate | date:'MMM d' }} – {{ w.endDate | date:'MMM d' }}
+                </span>
+                @if (w.closed) {
+                  <span class="mj-mono text-[10px] ml-2 px-1 py-0.5 rounded" style="background: var(--mj-line); color: var(--mj-ink-soft)">CLOSED</span>
+                }
+              </div>
+              @if (!w.closed && !m.closed && auth.canManageTeam()) {
+                <button (click)="closeWeek(m.id, w.id)" class="mj-mono text-[10px]" style="color: var(--mj-ink-soft)">
+                  Close
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </div>
     }
+
+    <!-- Open new month -->
+    @if (auth.canManageTeam()) {
+      <div class="mt-4 border-t pt-4" style="border-color: var(--mj-line)">
+        <p class="mj-mono text-xs font-semibold tracking-wide mb-2" style="color: var(--mj-ink-soft)">OPEN NEW MONTH</p>
+        @if (openError()) {
+          <p class="mj-sans text-xs mb-2" style="color: var(--mj-red)">{{ openError() }}</p>
+        }
+        <div class="flex gap-2 items-center">
+          <select [(ngModel)]="newMonth" class="mj-sans text-sm px-2 py-1.5 rounded-md border outline-none flex-1" style="background: var(--mj-bg); border-color: var(--mj-line)">
+            <option [value]="1">January</option><option [value]="2">February</option><option [value]="3">March</option>
+            <option [value]="4">April</option><option [value]="5">May</option><option [value]="6">June</option>
+            <option [value]="7">July</option><option [value]="8">August</option><option [value]="9">September</option>
+            <option [value]="10">October</option><option [value]="11">November</option><option [value]="12">December</option>
+          </select>
+          <input [(ngModel)]="newYear" type="number" class="mj-sans text-sm px-2 py-1.5 rounded-md border outline-none w-20" style="background: var(--mj-bg); border-color: var(--mj-line)" />
+          <button
+            (click)="openMonth()"
+            [disabled]="opening()"
+            class="mj-sans text-sm px-3 py-1.5 rounded-md text-white"
+            style="background: var(--mj-ink)"
+          >{{ opening() ? '…' : 'Open' }}</button>
+        </div>
+      </div>
+    }
+
   </div>
 </div>

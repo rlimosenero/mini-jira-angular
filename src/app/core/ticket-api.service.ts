@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Project, ProjectMember, Resource, Sprint, Ticket, TicketComment, TicketHistory, TicketMember, User } from '../shared/models';
+import { Month, Project, ProjectMember, Resource, Sprint, Ticket, TicketComment, TicketHistory, TicketMember, User, Week } from '../shared/models';
 import { AuthResponse } from '../shared/models';
 import { AppConfigService } from './app-config.service';
 
@@ -181,6 +181,67 @@ export class TicketApiService {
     return this.request<void>(`/tickets/${ticketId}/members/${resourceId}`, {
       method: 'DELETE',
     });
+  }
+
+  // ─── Users (Admin management) ────────────────────────────────────────────────
+  getUsers(): Promise<User[]> {
+    return this.request<User[]>('/users');
+  }
+
+  patchUser(id: string, updates: { displayName?: string; role?: string }): Promise<User> {
+    return this.request<User>(`/users/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+  }
+
+  createUser(payload: { username: string; password: string; displayName?: string; role?: string }): Promise<User> {
+    return this.request<User>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  deleteUser(id: string): Promise<void> {
+    return this.request<void>(`/users/${id}`, { method: 'DELETE' });
+  }
+
+  changePassword(username: string, oldPassword: string, newPassword: string): Promise<void> {
+    return this.request<void>('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ username, oldPassword, newPassword }),
+    });
+  }
+
+  adminResetPassword(userId: string, newPassword: string): Promise<void> {
+    return this.request<void>(`/users/${userId}/reset-password`, {
+      method: 'POST',
+      body: JSON.stringify({ newPassword }),
+    });
+  }
+
+  // ─── Months & Weeks ──────────────────────────────────────────────────────────
+  getMonths(): Promise<Month[]> {
+    return this.request<Month[]>('/months');
+  }
+
+  getWeeksForMonth(monthId: string): Promise<Week[]> {
+    return this.request<Week[]>(`/months/${monthId}/weeks`);
+  }
+
+  openMonth(year: number, month: number): Promise<Month> {
+    return this.request<Month>('/months', {
+      method: 'POST',
+      body: JSON.stringify({ year, month }),
+    });
+  }
+
+  closeMonth(monthId: string): Promise<void> {
+    return this.request<void>(`/months/${monthId}/close`, { method: 'PATCH' });
+  }
+
+  closeWeek(monthId: string, weekId: string): Promise<void> {
+    return this.request<void>(`/months/${monthId}/weeks/${weekId}/close`, { method: 'PATCH' });
   }
 
   // ─── Ticket History ──────────────────────────────────────────────────────────

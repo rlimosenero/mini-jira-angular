@@ -26,7 +26,7 @@
           <span class="mj-sans text-[10px] font-semibold" style="color: var(--mj-ink)">Updated: {{ formatUpdated() }}</span>
         }
         @if (resource()) {
-          <span class="mj-sans text-[10px] font-semibold" style="color: var(--mj-ink)">Owned by: {{ resource()!.name }}</span>
+          <span class="mj-sans text-[10px] font-semibold" style="color: var(--mj-ink)">Owned by: {{ resource()!.displayName ?? resource()!.username }}</span>
         }
       </div>
     </div>
@@ -44,15 +44,15 @@
           {{ ticket().storyPoints }}
         </span>
       }
-      @if (childTotal() > 0) {
+      @if (percentComplete() > 0 || childTotal() > 0) {
         <span class="mj-sans text-[10px] font-semibold" style="color: var(--mj-ink)">
-          {{ percentComplete() }}% complete
+          {{ percentComplete() }}%
         </span>
       }
     </div>
     @if (resource()) {
       <span
-        [title]="resource()!.name"
+        [title]="resource()!.displayName ?? resource()!.username"
         class="mj-mono text-[10px] font-semibold w-6 h-6 rounded-full flex items-center justify-center text-white"
         [style.background]="avatarColor()"
       >

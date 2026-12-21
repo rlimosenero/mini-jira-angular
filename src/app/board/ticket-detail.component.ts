@@ -1,5 +1,6 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { DatePipe } from '@angular/common';
 import { COLUMNS, PRIORITY_META, POINT_OPTIONS, TicketComment, TicketHistory } from '../shared/models';
 import { TicketStoreService } from './ticket-store.service';
 import { AuthService } from '../core/auth.service';
@@ -9,7 +10,7 @@ import { IconComponent } from '../shared/icon.component';
 @Component({
   selector: 'app-ticket-detail',
   standalone: true,
-  imports: [FormsModule, IconComponent],
+  imports: [FormsModule, IconComponent, DatePipe],
   templateUrl: './ticket-detail.component.html',
 })
 export class TicketDetailComponent {
@@ -35,6 +36,26 @@ export class TicketDetailComponent {
   historyLoading  = signal(false);
   history         = signal<TicketHistory[]>([]);
   linkedMembersOpen = signal(false);
+
+  // ─── Confirm dialog ──────────────────────────────────────────────────────────
+  confirmMessage  = signal<string | null>(null);
+  confirmAction   = signal<(() => void) | null>(null);
+
+  requestConfirm(message: string, action: () => void): void {
+    this.confirmMessage.set(message);
+    this.confirmAction.set(action);
+  }
+
+  confirmYes(): void {
+    this.confirmAction()?.();
+    this.confirmMessage.set(null);
+    this.confirmAction.set(null);
+  }
+
+  confirmNo(): void {
+    this.confirmMessage.set(null);
+    this.confirmAction.set(null);
+  }
 
   ticket = computed(() => {
     const id = this.ticketId();
@@ -71,6 +92,15 @@ export class TicketDetailComponent {
     return this.store.tickets()
       .filter((candidate) => candidate.parentTicketId === t.id)
       .sort((a, b) => a.num - b.num);
+  });
+
+  isParent = computed(() => this.childTickets().length > 0);
+
+  computedPct = computed(() => {
+    const children = this.childTickets();
+    if (children.length === 0) return this.ticket()?.percentComplete ?? 0;
+    const sum = children.reduce((acc, t) => acc + (t.percentComplete ?? 0), 0);
+    return Math.round(sum / children.length);
   });
 
   linkedMembers = computed(() => {
@@ -162,8 +192,21 @@ export class TicketDetailComponent {
   changeStatus(status: string): void {
     const t = this.ticket();
     if (!t) return;
-    // updateTicket returns void but the API call is async — wait 500ms for the
-    // backend to persist before refreshing history (avoids race condition).
+    if (status === 'done') {
+      if (!t.sprintId && !t.weekId) {
+        this.confirmMessage.set('A Week must be assigned before marking this ticket as Done.');
+        this.confirmAction.set(null);
+        return;
+      }
+      this.requestConfirm(
+        `Mark "${t.title}" as Done? This will record the completion timestamp.`,
+        () => {
+          this.store.updateTicket(t.id, { status: 'done' });
+          setTimeout(() => void this.refreshHistory(), 600);
+        }
+      );
+      return;
+    }
     this.store.updateTicket(t.id, { status: status as any });
     setTimeout(() => void this.refreshHistory(), 600);
   }
@@ -177,6 +220,13 @@ export class TicketDetailComponent {
     }
   }
 
+  updatePercentComplete(value: string | number): void {
+    const t = this.ticket();
+    if (!t || this.isParent()) return;
+    const pct = Math.min(100, Math.max(0, Number(value) || 0));
+    this.store.updateTicket(t.id, { percentComplete: pct });
+  }
+
   updateStoryPoints(value: string | number | null): void {
     const t = this.ticket();
     if (!t) return;
@@ -185,8 +235,14 @@ export class TicketDetailComponent {
 
   deleteAndClose(): void {
     const t = this.ticket();
-    if (t) this.store.deleteTicket(t.id);
-    this.close.emit();
+    if (!t) return;
+    this.requestConfirm(
+      `Permanently delete "${t.title}"? This cannot be undone.`,
+      () => {
+        this.store.deleteTicket(t.id);
+        this.close.emit();
+      }
+    );
   }
 
   submitComment(): void {
@@ -202,12 +258,9 @@ export class TicketDetailComponent {
   * e.g. '2026-07-07T14:23:00' → 'Jul 7, 2026, 2:23 PM'
   */
   formatDate(iso: string): string {
-    // The API returns UTC timestamps without a timezone suffix. JavaScript
-    // interprets those as local time unless we explicitly mark them as UTC.
-    const hasTimeZone = /(?:Z|[+-]\d{2}:\d{2})$/i.test(iso);
-    const utcIso = hasTimeZone ? iso : `${iso}Z`;
-
-    return new Date(utcIso).toLocaleString('en-US', {
+    // The API returns local PH time without a timezone suffix.
+    // Parse as-is so JavaScript treats it as local time (no UTC conversion).
+    return new Date(iso).toLocaleString('en-US', {
       month: 'short',
       day:   'numeric',
       year:  'numeric',

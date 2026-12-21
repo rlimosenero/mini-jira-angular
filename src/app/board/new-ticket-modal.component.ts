@@ -94,19 +94,27 @@ import { IconComponent } from '../shared/icon.component';
       </div>
     </div>
 
-    <!-- Sprint -->
+    <!-- Week -->
     <div class="mb-5">
       <label class="mj-mono text-[11px] font-semibold tracking-wide block mb-1" style="color: var(--mj-ink-soft)">
-        SPRINT <span style="color: var(--mj-red)">*</span>
+        WEEK <span style="color: var(--mj-red)">*</span>
       </label>
       <select
-        [(ngModel)]="form.sprintId"
+        [(ngModel)]="form.weekId"
         class="mj-sans w-full text-sm px-3 py-2 rounded-md outline-none border"
         style="background: var(--mj-bg); border-color: var(--mj-line)"
       >
-        <option value="">— Select sprint —</option>
-        @for (s of sprints(); track s.id) {
-          <option [value]="s.id">{{ s.name }}</option>
+        <option value="">— Select week —</option>
+        @for (m of store.months(); track m.id) {
+          @if (!m.closed) {
+            <optgroup [label]="m.label">
+              @for (w of store.weeksForMonth(m.id); track w.id) {
+                @if (!w.closed) {
+                  <option [value]="w.id">Week {{ w.weekNum }} ({{ w.startDate }} – {{ w.endDate }})</option>
+                }
+              }
+            </optgroup>
+          }
         }
       </select>
     </div>
@@ -154,6 +162,7 @@ export class NewTicketModalComponent {
     priority:        '',
     storyPoints:     '' as number | string,
     sprintId:        '',
+    weekId:          '',
   };
 
   submitAttempted = false;
@@ -165,7 +174,7 @@ export class NewTicketModalComponent {
       this.form.definitionOfDone.trim() &&
       this.form.priority &&
       this.form.storyPoints !== '' &&
-      this.form.sprintId
+      this.form.weekId
     );
   }
 
@@ -177,12 +186,13 @@ export class NewTicketModalComponent {
       this.projectId(),
       'backlog',
       this.form.title,
-      this.form.sprintId || null,
+      null,
       null,
       this.form.description,
       this.form.definitionOfDone,
       this.form.priority as any,
       Number(this.form.storyPoints),
+      this.form.weekId || null,
     );
     this.created.emit();
   }

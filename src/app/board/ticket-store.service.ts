@@ -1,5 +1,5 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
-import { Project, ProjectMember, Resource, Sprint, Status, Ticket, TicketComment, TicketMember } from '../shared/models';
+import { Month, Project, ProjectMember, Resource, Sprint, Status, Ticket, TicketComment, TicketMember, Week } from '../shared/models';
 import { keyFromName } from '../shared/utils';
 import { TicketApiService } from '../core/ticket-api.service';
 import { AuthService } from '../core/auth.service';
@@ -28,6 +28,8 @@ export class TicketStoreService {
   readonly resources    = signal<Resource[]>([]);
   readonly tickets      = signal<Ticket[]>([]);
   readonly sprints      = signal<Sprint[]>([]);
+  readonly months       = signal<Month[]>([]);
+  readonly weeks        = signal<Week[]>([]);
   readonly ticketMembers = signal<TicketMember[]>([]);
   readonly projectMembers = signal<ProjectMember[]>([]);
 
@@ -64,15 +66,20 @@ export class TicketStoreService {
     if (this.refreshInFlight) return;
     this.refreshInFlight = true;
     try {
-      const [projects, resources, sprints, tickets] = await Promise.all([
+      const [projects, resources, sprints, tickets, months] = await Promise.all([
         this.api.getProjects(),
         this.api.getResources(),
         this.api.getSprints(),
         this.api.getTickets(),
+        this.api.getMonths(),
       ]);
       this.projects.set(projects);
       this.resources.set(resources);
       this.sprints.set(this.visibleSprintsFromSource(sprints));
+      this.months.set(months);
+      // Load weeks for all months
+      const allWeeks = (await Promise.all(months.map((m) => this.api.getWeeksForMonth(m.id)))).flat();
+      this.weeks.set(allWeeks);
       // Don't overwrite any in-flight ticket (temp ID) that hasn't been
       // confirmed by the server yet — avoids a race with slow POSTs.
       this.tickets.update((prev) => {
@@ -119,6 +126,16 @@ export class TicketStoreService {
 
   isResourceMemberOfProject(projectId: string, resourceId: string): boolean {
     return this.projectMembers().some((m) => m.projectId === projectId && m.resourceId === resourceId);
+  }
+
+  resourcesForProject(projectId: string): Resource[] {
+    if (projectId === 'all') return this.resources();
+    const memberIds = new Set(
+      this.projectMembers()
+        .filter((m) => m.projectId === projectId)
+        .map((m) => m.resourceId)
+    );
+    return this.resources().filter((r) => memberIds.has(r.id));
   }
 
   projectIdsForResource(resourceId: string): string[] {
@@ -261,6 +278,37 @@ export class TicketStoreService {
     return this.sprints().find((s) => s.id === id);
   }
 
+  weekById(id: string | null | undefined) {
+    if (!id) return undefined;
+    return this.weeks().find((w) => w.id === id);
+  }
+
+  weeksForMonth(monthId: string) {
+    return this.weeks().filter((w) => w.monthId === monthId);
+  }
+
+  openWeeks() {
+    return this.weeks().filter((w) => !w.closed);
+  }
+
+  async openMonth(year: number, month: number): Promise<void> {
+    const created = await this.api.openMonth(year, month);
+    this.months.update((prev) => [created, ...prev]);
+    const weeks = await this.api.getWeeksForMonth(created.id);
+    this.weeks.update((prev) => [...prev, ...weeks]);
+  }
+
+  async closeMonth(monthId: string): Promise<void> {
+    await this.api.closeMonth(monthId);
+    this.months.update((prev) => prev.map((m) => m.id === monthId ? { ...m, closed: true } : m));
+    this.weeks.update((prev) => prev.map((w) => w.monthId === monthId ? { ...w, closed: true } : w));
+  }
+
+  async closeWeek(monthId: string, weekId: string): Promise<void> {
+    await this.api.closeWeek(monthId, weekId);
+    this.weeks.update((prev) => prev.map((w) => w.id === weekId ? { ...w, closed: true } : w));
+  }
+
   ticketKey(t: Ticket): string {
     const p = this.projectById(t.projectId);
     return (p ? p.key : '??') + '-' + t.num;
@@ -286,6 +334,7 @@ export class TicketStoreService {
     definitionOfDone: string = '',
     priority: Ticket['priority'] = 'medium',
     storyPoints: number | null = null,
+    weekId: string | null = null,
   ): void {
     const trimmed = title.trim();
     if (!trimmed) return;
@@ -306,6 +355,7 @@ export class TicketStoreService {
       storyPoints,
       completedAt: status === 'done' ? todayIso() : null,
       createdAt: null,
+      weekId,
     };
 
     const snapshot = this.tickets();
@@ -338,9 +388,9 @@ export class TicketStoreService {
 
     void this.api.updateTicket(id, patch)
       .then((saved) => {
-        // Reconcile with the server's authoritative completedAt
+        // Reconcile with the server's authoritative values
         this.tickets.update((prev) =>
-          prev.map((t) => (t.id === id ? { ...t, completedAt: saved.completedAt } : t))
+          prev.map((t) => (t.id === id ? { ...t, completedAt: saved.completedAt, percentComplete: saved.percentComplete } : t))
         );
       })
       .catch((err: Error) => {
@@ -361,6 +411,13 @@ export class TicketStoreService {
   }
 
   moveTicket(id: string, status: Status): void {
+    if (status === 'done') {
+      const t = this.tickets().find((t) => t.id === id);
+      if (t && !t.sprintId && !t.weekId) {
+        this.apiError.set('A Week must be assigned before moving this ticket to Done.');
+        return;
+      }
+    }
     this.updateTicket(id, { status });
   }
 
@@ -419,7 +476,7 @@ export class TicketStoreService {
     if (!trimmed) return;
 
     const tempId = TEMP_PREFIX + Date.now();
-    const optimistic: Resource = { id: tempId, name: trimmed, role: role.trim() || 'Team member' };
+    const optimistic: Resource = { id: tempId, displayName: trimmed, username: trimmed, name: trimmed, role: role.trim() || 'Team member' };
 
     const snapshot = this.resources();
     this.resources.update((prev) => [...prev, optimistic]);

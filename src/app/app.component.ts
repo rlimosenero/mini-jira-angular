@@ -11,11 +11,13 @@ import { IconComponent } from './shared/icon.component';
 import { RegisterComponent } from './login/register.component';
 import { ExportPanelComponent } from './export/export-panel.component';
 import { ProjectSummaryComponent } from './project-summary/project-summary.component';
+import { UserManagementComponent } from './admin/user-management.component';
+import { ChangePasswordComponent } from './shared/change-password.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [FormsModule, BoardComponent, TicketDetailComponent, TeamPanelComponent, VelocityPanelComponent, LoginComponent, IconComponent, RegisterComponent, ExportPanelComponent, ProjectSummaryComponent],
+  imports: [FormsModule, BoardComponent, TicketDetailComponent, TeamPanelComponent, VelocityPanelComponent, LoginComponent, IconComponent, RegisterComponent, ExportPanelComponent, ProjectSummaryComponent, UserManagementComponent, ChangePasswordComponent],
   templateUrl: './app.component.html',
   styles: [`:host { display: block; }`],
 })
@@ -35,6 +37,8 @@ export class AppComponent {
   showVelocityPanel      = signal(false);
   showExportPanel        = signal(false);
   showProjectSummary     = signal(false);
+  showUserManagement     = signal(false);
+  showChangePassword     = signal(false);
   showProjectForm   = signal(false);
   newProjectName    = '';
 
@@ -53,7 +57,7 @@ export class AppComponent {
     if (!this.auth.isDeveloper()) return null;
     const username = this.auth.currentUser()?.username?.toLowerCase() ?? '';
     return this.store.resources().find(
-      (r) => r.name.toLowerCase() === username
+      (r) => (r.displayName ?? r.username ?? '').toLowerCase() === username
     ) ?? null;
   });
 
@@ -97,12 +101,18 @@ export class AppComponent {
   });
 
   // ─── Board ticket filter ───────────────────────────────────────────────────
+  activeWeek = signal<string>('all');
+
   filteredTickets = computed(() => {
     const projectId  = this.activeProjectId();
     const sprintId   = this.activeSprintId();
     const resourceId = this.effectiveResourceId();
     const q          = this.query().trim().toLowerCase();
     const status     = this.pendingStatus();
+    const activeWeekId = this.activeWeek();
+
+    // Week filter by real week id
+    const weekFilterId = activeWeekId !== 'all' ? activeWeekId : null;
 
     // Build set of project IDs that match the status filter (applied only after Filter button)
     const statusProjectIds = status !== 'all'
@@ -114,6 +124,7 @@ export class AppComponent {
       if (statusProjectIds && !statusProjectIds.has(t.projectId)) return false;
       if (sprintId === 'none' && t.sprintId)                 return false;
       if (sprintId !== 'all' && sprintId !== 'none' && t.sprintId !== sprintId) return false;
+      if (weekFilterId && t.weekId !== weekFilterId) return false;
 
       if (resourceId) {
         const projectMemberships = new Set(this.store.projectIdsForResource(resourceId));
@@ -128,11 +139,11 @@ export class AppComponent {
 
       if (!q) return true;
       const res = this.store.resourceById(t.resourceId);
-      const ticketMembers = this.store.membersForTicket(t.id).map((member) => member.name).join(' ');
+      const ticketMembers = this.store.membersForTicket(t.id).map((member) => member.displayName ?? member.username ?? '').join(' ');
       return (
         t.title.toLowerCase().includes(q) ||
         this.store.ticketKey(t).toLowerCase().includes(q) ||
-        (res?.name ?? '').toLowerCase().includes(q) ||
+        (res?.displayName ?? res?.username ?? '').toLowerCase().includes(q) ||
         ticketMembers.toLowerCase().includes(q)
       );
     });
@@ -150,6 +161,31 @@ export class AppComponent {
       label: `${keyMap.get(s.projectId) ?? '?'} · ${s.name}`,
     }));
   });
+
+  /**
+   * Week 1–5 filter options for the current month.
+   * Each week is { label, sprintIds } where sprintIds are sprints whose
+   * startDate falls within that week's date range.
+   */
+  /**
+   * Week filter options — derived from real Week records in the store.
+   * Shows open weeks first, then closed ones for history.
+   */
+  weekFilterOptions = computed(() => {
+    return this.store.weeks()
+      .slice()
+      .sort((a, b) => a.startDate.localeCompare(b.startDate))
+      .map((w) => {
+        const month = this.store.months().find((m) => m.id === w.monthId);
+        return {
+          id: w.id,
+          label: `${month?.label ?? w.monthId} · Week ${w.weekNum}`,
+          closed: w.closed,
+        };
+      });
+  });
+
+  pendingWeekId = signal<string>('all');
 
   /** Computed project status based on its tickets. */
   projectStatus(projectId: string): 'PENDING' | 'IN-PROGRESS' | 'DONE' | 'EMPTY' {
@@ -184,6 +220,7 @@ export class AppComponent {
     const resourceId = this.pendingResourceId() === 'all' ? null : this.pendingResourceId();
     this.activeResourceId.set(resourceId);
     this.activeSprintId.set(this.pendingSprintId());
+    this.activeWeek.set(this.pendingWeekId());
 
     // Project: narrow by pending project + status filter
     const pid = this.pendingProjectId();

@@ -30,7 +30,7 @@
       >
         <option value="">— Select developer —</option>
         @for (r of store.resources(); track r.id) {
-          <option [value]="r.id">{{ r.name }} ({{ r.role }})</option>
+          <option [value]="r.id">{{ r.displayName ?? r.username }} ({{ r.role }})</option>
         }
       </select>
     </div>
@@ -88,7 +88,7 @@
     @if (selectedResourceId()) {
       <div class="rounded-md p-3 mb-4 text-xs mj-sans flex flex-col gap-1" style="background: var(--mj-bg); border: 1px solid var(--mj-line)">
         <p class="font-semibold mj-mono text-[11px] tracking-wide" style="color: var(--mj-ink-soft)">REPORT SUMMARY</p>
-        <p><span style="color: var(--mj-ink-soft)">Developer:</span> {{ selectedResource()?.name }} ({{ selectedResource()?.role }})</p>
+        <p><span style="color: var(--mj-ink-soft)">Developer:</span> {{ selectedResource()?.displayName ?? selectedResource()?.username }} ({{ selectedResource()?.role }})</p>
         <p><span style="color: var(--mj-ink-soft)">Project:</span> {{ selectedProject() ? (selectedProject()?.key + ' · ' + selectedProject()?.name) : 'All projects' }}</p>
         <p><span style="color: var(--mj-ink-soft)">Period:</span> {{ fromDate() || '—' }} to {{ toDate() || '—' }}</p>
       </div>

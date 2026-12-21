@@ -12,7 +12,8 @@ export type IconName =
   | 'trending-up'
   | 'download'
   | 'check'
-  | 'bar-chart';
+  | 'bar-chart'
+  | 'settings';
 
 @Component({
   selector: 'app-icon',

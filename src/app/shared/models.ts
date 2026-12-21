@@ -19,8 +19,12 @@ export interface Project {
 
 export interface Resource {
   id: string;
-  name: string;
-  role: string;
+  displayName?: string; // set by admin — human-readable name shown on cards/tickets
+  username: string;     // login username
+  role: string;         // ADMIN | PROJECT_MANAGER | DEVELOPER | VIEWER
+
+  /** @deprecated use displayName — kept for backward compat with existing components */
+  name?: string;
 }
 
 export interface TicketMember {
@@ -44,10 +48,28 @@ export interface Sprint {
   endDate: string;
 }
 
+export interface Month {
+  id: string;       // "2026-12" format
+  year: number;
+  month: number;    // 1–12
+  label: string;    // "December 2026"
+  closed: boolean;
+}
+
+export interface Week {
+  id: string;
+  monthId: string;
+  weekNum: number;  // 1–5
+  startDate: string;
+  endDate: string;
+  closed: boolean;
+}
+
 export interface User {
   id: string;
   username: string;
-  password: string;
+  role: 'ADMIN' | 'PROJECT_MANAGER' | 'DEVELOPER' | 'VIEWER';
+  displayName?: string | null;
 }
 
 export interface Ticket {
@@ -66,6 +88,8 @@ export interface Ticket {
   createdAt?: string | null;  // ISO datetime; populated server-side
   updatedAt?: string | null;  // ISO datetime; set on every save
   definitionOfDone?: string | null; // mandatory before moving to done
+  percentComplete?: number | null;  // 0-100; manual on child/standalone; computed on parent
+  weekId?: string | null;           // references weeks.id — replaces sprintId long-term
 }
 
 export interface TicketComment {
@@ -86,6 +110,7 @@ export interface AuthResponse {
   userId: string;
   username: string;
   role: 'ADMIN' | 'PROJECT_MANAGER' | 'DEVELOPER' | 'VIEWER';
+  displayName?: string | null;
 }
 
 export const COLORS = {

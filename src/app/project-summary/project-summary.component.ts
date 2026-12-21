@@ -139,7 +139,7 @@ export class ProjectSummaryComponent {
         .map((r) => {
           const rt = pt.filter((t) => t.resourceId === r.id);
           return {
-            name:       r.name,
+            name:       r.displayName ?? r.username ?? '',
             backlog:    rt.filter((t) => t.status === 'backlog').length,
             inProgress: rt.filter((t) => t.status === 'progress').length,
             review:     rt.filter((t) => t.status === 'review').length,

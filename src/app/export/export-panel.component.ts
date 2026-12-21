@@ -67,7 +67,7 @@ export class ExportPanelComponent {
 
       const blob     = await res.blob();
       const resource = this.store.resources().find(r => r.id === this.selectedResourceId());
-      const name     = resource?.name.replace(/\s+/g, '-').toLowerCase() ?? this.selectedResourceId();
+      const name     = (resource?.displayName ?? resource?.username ?? this.selectedResourceId() ?? '').replace(/\s+/g, '-').toLowerCase();
       const filename = `report-${name}${this.fromDate() ? '-' + this.fromDate() : ''}.xlsx`;
 
       const a    = document.createElement('a');
